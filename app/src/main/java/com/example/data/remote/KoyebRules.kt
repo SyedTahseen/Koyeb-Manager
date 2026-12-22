@@ -47,7 +47,7 @@ private const val DEFAULT_CPU_TARGET = """[{"average_cpu":{"value":80}}]"""
 fun ScalingDto.withValidTargets(): ScalingDto =
   when {
     min == max -> copy(targets = null)
-    max > 1 && (targets == null || targets == "[]") -> copy(targets = DEFAULT_CPU_TARGET)
+    max > 1 && (targets == null || targets?.json == "[]") -> copy(targets = RawJson(DEFAULT_CPU_TARGET))
     else -> this
   }
 

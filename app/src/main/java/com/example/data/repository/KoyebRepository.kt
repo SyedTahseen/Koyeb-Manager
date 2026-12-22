@@ -306,7 +306,7 @@ class KoyebRepository(
       check(archive.uploadUrl.isNotBlank()) { "Missing upload URL from Koyeb" }
       val headers =
         archive.uploadHeaders?.let { raw ->
-          val obj = JSONObject(raw)
+          val obj = JSONObject(raw.json)
           obj.keys().asSequence().associateWith { obj.getString(it) }
         }.orEmpty()
       KoyebHttpClient.uploadArchiveBytes(archive.uploadUrl, tarGzBytes, headers).getOrThrow()

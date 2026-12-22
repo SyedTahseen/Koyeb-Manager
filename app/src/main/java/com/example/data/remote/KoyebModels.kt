@@ -146,24 +146,24 @@ data class ServiceDefinitionDto(
   val archive: ArchiveSourceDto? = null,
   @param:Json(name = "health_checks") val healthChecks: List<HealthCheckDto>? = null,
   val volumes: List<VolumeMountDto>? = null,
-  @param:Json(name = "config_files") @RawJson val configFiles: String? = null,
+  @param:Json(name = "config_files") val configFiles: RawJson? = null,
   @param:Json(name = "proxy_ports") val proxyPorts: List<ProxyPortDto>? = null,
-  @RawJson val strategy: String? = null,
-  @param:Json(name = "skip_cache") @RawJson val skipCache: String? = null,
-  @RawJson val mesh: String? = null,
-  @RawJson val database: String? = null,
-  @param:Json(name = "network_policy") @RawJson val networkPolicy: String? = null,
-  @param:Json(name = "kill_timeout_secs") @RawJson val killTimeoutSecs: String? = null,
+  val strategy: RawJson? = null,
+  @param:Json(name = "skip_cache") val skipCache: RawJson? = null,
+  val mesh: RawJson? = null,
+  val database: RawJson? = null,
+  @param:Json(name = "network_policy") val networkPolicy: RawJson? = null,
+  @param:Json(name = "kill_timeout_secs") val killTimeoutSecs: RawJson? = null,
   @param:Json(name = "container_runtime") val containerRuntime: String? = null,
-  @param:Json(name = "image_volumes") @RawJson val imageVolumes: String? = null,
-  @RawJson val model: String? = null,
+  @param:Json(name = "image_volumes") val imageVolumes: RawJson? = null,
+  val model: RawJson? = null,
 )
 
 @JsonClass(generateAdapter = true)
 data class RouteDto(
   val port: Int = 8000,
   val path: String = "/",
-  @param:Json(name = "security_policies") @RawJson val securityPolicies: String? = null,
+  @param:Json(name = "security_policies") val securityPolicies: RawJson? = null,
 )
 
 @JsonClass(generateAdapter = true)
@@ -186,7 +186,7 @@ data class ScalingDto(
   val min: Int = 0,
   val max: Int = 0,
   val scopes: List<String>? = null,
-  @RawJson val targets: String? = null,
+  val targets: RawJson? = null,
 )
 
 @JsonClass(generateAdapter = true)
@@ -202,7 +202,7 @@ data class DockerSourceDto(
   val args: List<String>? = null,
   @param:Json(name = "image_registry_secret") val imageRegistrySecret: String? = null,
   val privileged: Boolean? = null,
-  @RawJson val entrypoint: String? = null,
+  val entrypoint: RawJson? = null,
 )
 
 @JsonClass(generateAdapter = true)
@@ -233,7 +233,7 @@ data class GitDockerDto(
   val dockerfile: String? = null,
   val target: String? = null,
   val command: String? = null,
-  @RawJson val entrypoint: String? = null,
+  val entrypoint: RawJson? = null,
   val args: List<String>? = null,
   val privileged: Boolean? = null,
 )
@@ -444,7 +444,7 @@ data class CreateArchiveResponse(
 data class ArchiveDto(
   val id: String = "",
   @param:Json(name = "upload_url") val uploadUrl: String = "",
-  @param:Json(name = "upload_headers") @RawJson val uploadHeaders: String? = null,
+  @param:Json(name = "upload_headers") val uploadHeaders: RawJson? = null,
   val size: String = "",
 )
 
@@ -493,7 +493,7 @@ data class HealthCheckDto(
   val timeout: Long? = null,
   val tcp: TcpCheckDto? = null,
   val http: HttpCheckDto? = null,
-  @RawJson val grpc: String? = null,
+  val grpc: RawJson? = null,
 )
 
 @JsonClass(generateAdapter = true)
@@ -506,7 +506,7 @@ data class HttpCheckDto(
   val port: Int = 0,
   val path: String? = null,
   val method: String? = null,
-  @RawJson val headers: String? = null,
+  val headers: RawJson? = null,
 )
 
 @JsonClass(generateAdapter = true)

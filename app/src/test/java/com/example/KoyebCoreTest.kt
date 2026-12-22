@@ -12,6 +12,7 @@ import com.example.data.remote.ProxyPortDto
 import com.example.data.remote.InstanceTypeScopeDto
 import com.example.data.remote.HealthType
 import com.example.data.remote.HealthCheckDto
+import com.example.data.remote.RawJson
 import com.example.data.remote.normalizeRepository
 import com.example.data.remote.splitCommandLine
 import com.example.data.remote.withValidTargets
@@ -123,8 +124,8 @@ class KoyebCoreTest {
 
   @Test
   fun scalingTargetsMatchTheRange() {
-    assertEquals(null, ScalingDto(min = 2, max = 2, targets = "[{}]").withValidTargets().targets)
-    assertTrue(ScalingDto(min = 1, max = 3).withValidTargets().targets!!.contains("average_cpu"))
+    assertEquals(null, ScalingDto(min = 2, max = 2, targets = RawJson("[{}]")).withValidTargets().targets)
+    assertTrue(ScalingDto(min = 1, max = 3).withValidTargets().targets!!.json.contains("average_cpu"))
     assertEquals(null, ScalingDto(min = 0, max = 1).withValidTargets().targets)
   }
 
@@ -148,7 +149,7 @@ class KoyebCoreTest {
 
   @Test
   fun unchangedSettingsSurviveAnEdit() {
-    val existing = web.copy(healthChecks = listOf(HealthCheckDto(grpc = "{}"), HealthCheckDto(tcp = TcpCheckDto(9000))))
+    val existing = web.copy(healthChecks = listOf(HealthCheckDto(grpc = RawJson("{}")), HealthCheckDto(tcp = TcpCheckDto(9000))))
     val initial = ServiceOptions.from(existing)
     assertEquals(existing.healthChecks, initial.copy(tcpPorts = "22").applyTo(existing, initial).healthChecks)
   }

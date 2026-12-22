@@ -1,24 +1,20 @@
 package com.example.data.remote
 
 import com.squareup.moshi.FromJson
-import com.squareup.moshi.JsonQualifier
 import com.squareup.moshi.JsonReader
 import com.squareup.moshi.JsonWriter
 import com.squareup.moshi.ToJson
 
-@Retention(AnnotationRetention.RUNTIME)
-@JsonQualifier
-annotation class RawJson
+data class RawJson(val json: String)
 
 object RawJsonAdapter {
   @FromJson
-  @RawJson
-  fun fromJson(reader: JsonReader): String? =
+  fun fromJson(reader: JsonReader): RawJson? =
     if (reader.peek() == JsonReader.Token.NULL) reader.nextNull()
-    else reader.nextSource().use { it.readUtf8() }
+    else RawJson(reader.nextSource().use { it.readUtf8() })
 
   @ToJson
-  fun toJson(writer: JsonWriter, @RawJson value: String?) {
-    if (value == null) writer.nullValue() else writer.valueSink().use { it.writeUtf8(value) }
+  fun toJson(writer: JsonWriter, value: RawJson?) {
+    if (value == null) writer.nullValue() else writer.valueSink().use { it.writeUtf8(value.json) }
   }
 }
