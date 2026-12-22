@@ -241,16 +241,11 @@ private fun KoyebApp(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
           ) {
-            if (uiState.currentTab == RootTab.DEPLOY) {
-              IconButton(onClick = { vm.selectTab(RootTab.SERVICES) }) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.cd_back))
-              }
-            }
             Text(
               text =
                 when (uiState.currentTab) {
                   RootTab.SERVICES -> "Services"
-                  RootTab.DEPLOY -> "New service"
+                  RootTab.DEPLOY -> "Deploy on Koyeb"
                   RootTab.CONSOLE -> "Console"
                   RootTab.FILES -> "Files"
                   RootTab.ACCOUNTS -> "Accounts"

@@ -7,6 +7,14 @@ enum class HealthType {
   HTTP,
 }
 
+data class PortConfig(
+  val port: String = "8000",
+  val protocol: String = "http",
+  val public: Boolean = true,
+  val path: String = "/",
+  val proxy: Boolean = false,
+)
+
 data class ServiceOptions(
   val healthType: HealthType = HealthType.DEFAULT,
   val healthPort: String = "",
@@ -19,6 +27,12 @@ data class ServiceOptions(
   val volumeId: String = "",
   val volumePath: String = "/data",
   val registrySecret: String = "",
+  val entrypoint: String = "",
+  val command: String = "",
+  val target: String = "",
+  val workdir: String = "",
+  val privileged: Boolean = false,
+  val portList: List<PortConfig> = emptyList(),
 ) {
   fun tcpPortList(): List<Int>? {
     val parts = tcpPorts.split(',', ' ').filter { it.isNotBlank() }
@@ -33,6 +47,18 @@ data class ServiceOptions(
       val numbers = listOf(gracePeriod, interval, timeout, restartLimit)
       if (numbers.any { it.isNotBlank() && it.toLongOrNull() == null }) return "Health check timings must be whole numbers"
     }
+    if (healthType != HealthType.DEFAULT) {
+      // Limits from Koyeb's health check docs. Blank keeps Koyeb's default.
+      fun outside(text: String, range: LongRange) = text.toLongOrNull()?.let { it !in range } == true
+      if (outside(gracePeriod, 5L..900L)) return "Grace period must be 5 to 900 seconds"
+      if (outside(interval, 30L..300L)) return "Interval must be 30 to 300 seconds"
+      if (outside(restartLimit, 1L..10L)) return "Restart limit must be 1 to 10"
+    }
+    if (portList.any { it.port.toIntOrNull()?.let { p -> p in 1..65535 } != true }) return "Each port must be 1 to 65535"
+    if (portList.distinctBy { it.port }.size != portList.size) return "Each port can only be added once"
+    val paths = portList.filter { it.public && it.protocol != "tcp" }.map { it.path.trim() }
+    if (paths.any { !it.startsWith("/") }) return "Public path must start with /"
+    if (paths.distinct().size != paths.size) return "Each public port needs its own path"
     if (tcpPortList() == null) return "TCP ports must be numbers from 1 to 65535, separated by commas"
     if (volumeId.isNotBlank() && !volumePath.trim().startsWith("/")) return "Volume mount path must start with /"
     return null
@@ -83,6 +109,33 @@ data class ServiceOptions(
     val docker = result.docker
     if (registrySecret != initial.registrySecret && docker != null) {
       result = result.copy(docker = docker.copy(imageRegistrySecret = registrySecret.ifBlank { null }))
+    }
+    result.git?.let { git ->
+      val words = splitCommandLine(command)
+      val entry = splitCommandLine(entrypoint)
+      result = result.copy(
+        git = git.copy(
+          workdir = workdir.trim().ifEmpty { git.workdir },
+          buildpack = git.buildpack?.let { if (privileged) it.copy(privileged = true) else it },
+          docker = git.docker?.let {
+            it.copy(
+              entrypoint = if (entry.isEmpty()) it.entrypoint else RawJson(org.json.JSONArray(entry).toString()),
+              command = words.firstOrNull() ?: it.command,
+              args = words.drop(1).ifEmpty { it.args },
+              target = target.trim().ifEmpty { it.target },
+              privileged = if (privileged) true else it.privileged,
+            )
+          },
+        )
+      )
+    }
+    if (portList.isNotEmpty() && result.type == "WEB") {
+      result = result.copy(
+        ports = portList.map { PortDto(port = it.port.toIntOrNull() ?: 0, protocol = it.protocol) },
+        routes = portList.filter { it.public && it.protocol != "tcp" }
+          .map { RouteDto(port = it.port.toIntOrNull() ?: 0, path = it.path.trim()) }.ifEmpty { null },
+        proxyPorts = portList.filter { it.proxy }.map { ProxyPortDto(it.port.toIntOrNull() ?: 0) }.ifEmpty { null },
+      )
     }
     return result
   }

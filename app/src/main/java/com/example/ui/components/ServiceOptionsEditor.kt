@@ -48,10 +48,10 @@ fun RegistrySecretPicker(selected: String, secrets: List<SecretDto>, onSelect: (
   Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
     Box {
       OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
-        Text(if (selected.isBlank()) "Public image (no registry secret)" else "Registry secret: $selected")
+        Text(if (selected.isBlank()) "No registry credential selected" else "Registry secret: $selected")
       }
       DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-        DropdownMenuItem(text = { Text("Public image") }, onClick = { onSelect(""); open = false })
+        DropdownMenuItem(text = { Text("No registry credential") }, onClick = { onSelect(""); open = false })
         registrySecrets.forEach { secret ->
           DropdownMenuItem(text = { Text(secret.name) }, onClick = { onSelect(secret.name); open = false })
         }

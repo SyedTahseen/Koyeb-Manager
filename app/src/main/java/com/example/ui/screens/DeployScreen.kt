@@ -31,7 +31,6 @@ import androidx.compose.material.icons.rounded.ViewInAr
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.IconButton
@@ -58,6 +57,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.data.remote.EnvVarDto
+import com.example.data.remote.PortConfig
 import com.example.data.remote.HealthType
 import com.example.data.remote.RepositoryDto
 import com.example.data.remote.ServiceOptions
@@ -70,7 +70,6 @@ import com.example.ui.components.MonoBadge
 import com.example.ui.components.RegistrySecretPicker
 import com.example.ui.components.SearchPickerDialog
 import com.example.ui.components.ServiceOptionsEditor
-import com.example.ui.components.SectionHeader
 import com.example.ui.theme.KoyebThemeExtras
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -116,9 +115,9 @@ fun DeployScreen(
   var newAppName by remember { mutableStateOf("") }
   var serviceName by remember { mutableStateOf("") }
   var serviceType by remember { mutableStateOf("WEB") }
-  var sourceMode by remember { mutableStateOf("DOCKER") }
+  var sourceMode by remember { mutableStateOf("GIT") }
 
-  var dockerImage by remember { mutableStateOf("nginx:alpine") }
+  var dockerImage by remember { mutableStateOf("") }
   var dockerCommand by remember { mutableStateOf("") }
 
   var gitRepo by remember { mutableStateOf("") }
@@ -126,7 +125,7 @@ fun DeployScreen(
   var gitBuilder by remember { mutableStateOf("buildpack") }
   var gitBuildCmd by remember { mutableStateOf("") }
   var gitRunCmd by remember { mutableStateOf("") }
-  var gitDockerfile by remember { mutableStateOf("Dockerfile") }
+  var gitDockerfile by remember { mutableStateOf("") }
 
   var archiveBytes by remember { mutableStateOf<ByteArray?>(null) }
   var archiveFileName by remember { mutableStateOf<String?>(null) }
@@ -198,7 +197,9 @@ fun DeployScreen(
   var protocol by remember { mutableStateOf("http") }
 
   val envVars = remember { mutableStateListOf<EnvVarDto>() }
-  var options by remember(state.activeAccount?.id) { mutableStateOf(ServiceOptions()) }
+  var options by remember(state.activeAccount?.id) { mutableStateOf(DEPLOY_HEALTH_DEFAULTS) }
+  var ports by remember { mutableStateOf(listOf(PortConfig())) }
+  var privateRepo by remember { mutableStateOf(false) }
   var showRepoPicker by remember { mutableStateOf(false) }
   var showBranchPicker by remember { mutableStateOf(false) }
   var pickedRepository by remember(state.activeAccount?.id) { mutableStateOf<RepositoryDto?>(null) }
@@ -217,15 +218,8 @@ fun DeployScreen(
   LazyColumn(
     modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
-    verticalArrangement = Arrangement.spacedBy(0.dp),
+    verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
-    item {
-      SectionHeader(
-        title = "Deploy New Service",
-        subtitle = "Launch containers, Git repos, or .tar.gz archives to Koyeb edge",
-      )
-    }
-
     item {
       Section("Service type", if (serviceType == "WEB") "Web service" else "Worker", open == "Service type", { open = if (open == "Service type") "" else "Service type" }) {
         if (selectedInstanceType == "free") {
@@ -238,142 +232,61 @@ fun DeployScreen(
 
     item {
       Section("Source", when (sourceMode) { "GIT" -> gitRepo.ifBlank { "Git repository" }; "DOCKER" -> dockerImage; else -> "Archive" }, open == "Source", { open = if (open == "Source") "" else "Source" }) {
-        val modes = listOf("DOCKER" to "Docker", "GIT" to "Git Repo", "ARCHIVE" to "Archive")
-          SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            modes.forEachIndexed { idx, (key, label) ->
-              SegmentedButton(
-                selected = sourceMode == key,
-                onClick = { sourceMode = key },
-                shape = SegmentedButtonDefaults.itemShape(idx, modes.size),
-                icon = {
-                  Icon(
-                    when (key) {
-                      "DOCKER" -> Icons.Rounded.ViewInAr
-                      "GIT" -> Icons.Rounded.Code
-                      else -> Icons.Rounded.Archive
-                    },
-                    contentDescription = null,
-                    modifier = Modifier.size(15.dp),
-                  )
-                },
-              ) { Text(label) }
-            }
-          }
 
-          when (sourceMode) {
-            "DOCKER" -> {
-              OutlinedTextField(
-                value = dockerImage,
-                onValueChange = { dockerImage = it },
-                label = { Text("Container Image") },
-                placeholder = { Text("koyeb/demo or ghcr.io/org/app:latest") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().testTag("deploy_docker_image_input"),
-              )
-              OutlinedTextField(
-                value = dockerCommand,
-                onValueChange = { dockerCommand = it },
-                label = { Text("Override Command (optional)") },
-                placeholder = { Text("/bin/sh -c 'node server.js'") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-              )
-              RegistrySecretPicker(options.registrySecret, state.secrets) { options = options.copy(registrySecret = it) }
-            }
-            "GIT" -> {
-              OutlinedButton(onClick = { showRepoPicker = true }, modifier = Modifier.fillMaxWidth()) {
-                Text("Choose from GitHub")
-              }
-              OutlinedTextField(
-                value = gitRepo,
-                onValueChange = { gitRepo = it },
-                label = { Text("Repository") },
-                placeholder = { Text("github.com/username/repo") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().testTag("deploy_git_repo_input"),
-              )
-              OutlinedTextField(
-                value = gitBranch,
-                onValueChange = { gitBranch = it },
-                label = { Text("Branch") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-              )
-
-              val repo = pickedRepository?.takeIf { repositoryAddress(it) == gitRepo }
-              if (repo != null) {
-                TextButton(onClick = { showBranchPicker = true }) { Text("Choose branch") }
-              }
+        ChoiceRow("GitHub", sourceMode == "GIT") { sourceMode = "GIT" }
+        ChoiceRow("Docker", sourceMode == "DOCKER") { sourceMode = "DOCKER" }
+        if (sourceMode == "GIT") {
+          Dropdown("Private or public repository", if (privateRepo) "private" else "public", listOf("public" to "Public repository", "private" to "Private repository")) { privateRepo = it == "private" }
+          if (privateRepo) OutlinedButton(onClick = { showRepoPicker = true }, modifier = Modifier.fillMaxWidth()) { Text("Choose from GitHub") }
+          Input(if (privateRepo) "Repository" else "Public repository URL", gitRepo) { gitRepo = it }
+          if (!privateRepo) BranchField(gitRepo, gitBranch) { gitBranch = it }
+          else {
+            Input("Branch", gitBranch) { gitBranch = it }
+            if (pickedRepository?.let { repositoryAddress(it) } == gitRepo) OutlinedButton(onClick = { showBranchPicker = true }, modifier = Modifier.fillMaxWidth()) { Text("Select branch ▾") }
           }
-            "ARCHIVE" -> {
-              Text(
-                "Pick a local .tar.gz source archive from your device, or deploy a ready-to-run starter app.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-              )
-              OutlinedButton(
-                onClick = { archivePicker.launch(arrayOf("application/gzip", "application/x-gzip", "application/octet-stream", "*/*")) },
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-              ) {
-                Icon(Icons.Rounded.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(
-                  if (archiveFileName != null && archiveBytes != null) {
-                    "$archiveFileName (${RemoteFileManager.formatFileSize(archiveBytes!!.size.toLong())})"
-                  } else {
-                    "Pick .tar.gz Archive"
-                  }
-                )
-              }
-              if (archiveBytes == null) {
-                Text("Or use a starter template:", style = MaterialTheme.typography.labelLarge)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                  FilterChip(
-                    selected = starterTemplate == "node-hello",
-                    onClick = { starterTemplate = "node-hello" },
-                    label = { Text("Node.js HTTP") },
-                  )
-                  FilterChip(
-                    selected = starterTemplate == "python-http",
-                    onClick = { starterTemplate = "python-http" },
-                    label = { Text("Python HTTP") },
-                  )
-                }
-              }
-            }
-          }
+        }
+        if (sourceMode == "DOCKER") {
+          OutlinedTextField(
+            value = dockerImage,
+            onValueChange = { dockerImage = it },
+            label = { Text("Image path") },
+            placeholder = { Text("docker.io/koyeb/demo:latest") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().testTag("deploy_docker_image_input"),
+          )
+          Hint("Registry credential (optional)")
+          RegistrySecretPicker(options.registrySecret, state.secrets) { options = options.copy(registrySecret = it) }
+        }
       }
     }
 
     if (sourceMode == "GIT") {
     item {
       Section("Builder", if (gitBuilder == "docker") "Dockerfile" else "Buildpack", open == "Builder", { open = if (open == "Builder") "" else "Builder" }) {
-        OptionCard("Buildpack", "Detects the language and builds a runnable image", gitBuilder == "buildpack") { gitBuilder = "buildpack" }
-        OptionCard("Dockerfile", "Builds the image from your repository's Dockerfile", gitBuilder == "docker") { gitBuilder = "docker" }
+
+        OptionCard("Buildpack", "Uses buildpacks to detect your project's language, install dependencies, and package the environment into a runnable image", gitBuilder == "buildpack") { gitBuilder = "buildpack" }
+        OptionCard("Dockerfile", "If your repository contains a Dockerfile, Koyeb can use it to build a runnable container image for your project", gitBuilder == "docker") { gitBuilder = "docker" }
+        val builderName = if (gitBuilder == "docker") "Dockerfile" else "Buildpack"
+        Text("Configure $builderName", style = MaterialTheme.typography.titleSmall)
+        Hint("Customize $builderName configuration to meet the needs of your repository")
         if (gitBuilder == "buildpack") {
-                OutlinedTextField(
-                  value = gitBuildCmd,
-                  onValueChange = { gitBuildCmd = it },
-                  label = { Text("Build Command (optional)") },
-                  singleLine = true,
-                  modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                  value = gitRunCmd,
-                  onValueChange = { gitRunCmd = it },
-                  label = { Text("Run Command (optional)") },
-                  singleLine = true,
-                  modifier = Modifier.fillMaxWidth(),
-                )
-              } else {
-                OutlinedTextField(
-                  value = gitDockerfile,
-                  onValueChange = { gitDockerfile = it },
-                  label = { Text("Dockerfile Path") },
-                  singleLine = true,
-                  modifier = Modifier.fillMaxWidth(),
-                )
-              }
+          Hint("Command that builds your app")
+          OverrideField("Build command", gitBuildCmd) { gitBuildCmd = it }
+          Hint("Command that starts your app")
+          OverrideField("Run command", gitRunCmd) { gitRunCmd = it }
+        } else {
+          Hint("Path to the Dockerfile in the repository")
+          OverrideField("Dockerfile location", gitDockerfile) { gitDockerfile = it }
+          Hint("Replaces the image entrypoint")
+          OverrideField("Entrypoint", options.entrypoint) { options = options.copy(entrypoint = it) }
+          Hint("Replaces the image command")
+          OverrideField("Command", options.command) { options = options.copy(command = it) }
+          Hint("Build stage to use")
+          OverrideField("Target", options.target) { options = options.copy(target = it) }
+        }
+        Hint("Folder in the repository to build from")
+          OverrideField("Work directory", options.workdir) { options = options.copy(workdir = it) }
+        CheckRow("Privileged", options.privileged) { options = options.copy(privileged = it) }
       }
     }
     }
@@ -386,30 +299,8 @@ fun DeployScreen(
 
     item {
       Section("Instance", "$selectedInstanceType · ${selectedRegions.joinToString().uppercase()}", open == "Instance", { open = if (open == "Instance") "" else "Instance" }) {
-        Text("Instance Size", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-          FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            availableInstanceTypes.forEach { (id, label) ->
-              FilterChip(
-                selected = selectedInstanceType == id,
-                onClick = { selectedInstanceType = id },
-                label = { Text(label) },
-              )
-            }
-          }
-        Text("Regions", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-          FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            availableRegions.forEach { (id, name) ->
-              val selected = selectedRegions.contains(id)
-              FilterChip(
-                selected = selected,
-                onClick = {
-                  if (selected && selectedRegions.size > 1) selectedRegions.remove(id)
-                  else if (!selected) selectedRegions.add(id)
-                },
-                label = { Text("${id.uppercase()} · ${name.substringBefore(",")}") },
-              )
-            }
-          }
+
+        InstanceCards(state.instanceTypes, availableInstanceTypes, selectedInstanceType, availableRegions, selectedRegions) { selectedInstanceType = it }
       }
     }
 
@@ -448,40 +339,14 @@ fun DeployScreen(
     if (serviceType == "WEB") {
     item {
       Section("Ports", "$portText · ${protocol.uppercase()}", open == "Ports", { open = if (open == "Ports") "" else "Ports" }) {
-        if (serviceType == "WEB") {
-            OutlinedTextField(
-              value = portText,
-              onValueChange = { portText = it.filter(Char::isDigit).take(5) },
-              label = { Text("Port") },
-              singleLine = true,
-              modifier = Modifier.fillMaxWidth(),
-            )
-            Text("Protocol", style = MaterialTheme.typography.labelLarge)
-            val protocols = listOf("http" to "HTTP", "http2" to "HTTP/2", "tcp" to "TCP")
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-              protocols.forEachIndexed { idx, (value, label) ->
-                SegmentedButton(
-                  selected = protocol == value,
-                  onClick = { protocol = value },
-                  shape = SegmentedButtonDefaults.itemShape(idx, protocols.size),
-                ) { Text(label, maxLines = 1) }
-              }
-            }
-          }
-        ServiceOptionsEditor(
-            options = options,
-          part = "tcp",
-            onChange = { options = it },
-            isWeb = serviceType == "WEB",
-            defaultPort = portText,
-            volumes = state.volumes,
-            onVolumePicked = { volume ->
-              selectedRegions.clear()
-              selectedRegions.add(volume.region)
-              minScale = 1
-              maxScale = 1
-            },
-          )
+
+        PortCards(ports, selectedInstanceType == "free") { new ->
+          val first = new.first().port
+          if (options.healthPort == ports.first().port) options = options.copy(healthPort = first)
+          ports = new
+          portText = first
+          protocol = new.first().protocol
+        }
       }
     }
     }
@@ -489,69 +354,16 @@ fun DeployScreen(
     if (serviceType == "WEB") {
     item {
       Section("Health checks", options.healthType.name, open == "Health checks", { open = if (open == "Health checks") "" else "Health checks" }) {
-        ServiceOptionsEditor(
-            options = options,
-          part = "health",
-            onChange = { options = it },
-            isWeb = serviceType == "WEB",
-            defaultPort = portText,
-            volumes = state.volumes,
-            onVolumePicked = { volume ->
-              selectedRegions.clear()
-              selectedRegions.add(volume.region)
-              minScale = 1
-              maxScale = 1
-            },
-          )
+
+        HealthFields(options, portText) { options = it }
       }
     }
     }
 
     item {
       Section("Service name", serviceName.ifBlank { "Required" }, open == "Service name", { open = if (open == "Service name") "" else "Service name" }) {
-        if (state.apps.isNotEmpty()) {
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-              SegmentedButton(
-                selected = !createNewApp,
-                onClick = { createNewApp = false },
-                shape = SegmentedButtonDefaults.itemShape(0, 2),
-              ) { Text("Existing App") }
-              SegmentedButton(
-                selected = createNewApp,
-                onClick = { createNewApp = true },
-                shape = SegmentedButtonDefaults.itemShape(1, 2),
-              ) { Text("New App") }
-            }
-          }
 
-          if (!createNewApp && state.apps.isNotEmpty()) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-              state.apps.forEach { app ->
-                FilterChip(
-                  selected = selectedAppId == app.id,
-                  onClick = { selectedAppId = app.id },
-                  label = { Text(app.name) },
-                )
-              }
-            }
-          } else {
-            OutlinedTextField(
-              value = newAppName,
-              onValueChange = { newAppName = it },
-              label = { Text("New App Name") },
-              placeholder = { Text("my-koyeb-app") },
-              singleLine = true,
-              modifier = Modifier.fillMaxWidth().testTag("deploy_app_name_input"),
-            )
-          }
-        OutlinedTextField(
-            value = serviceName,
-            onValueChange = { serviceName = it },
-            label = { Text("Service Name") },
-            placeholder = { Text("api-server") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth().testTag("deploy_service_name_input"),
-          )
+        Input("Name", serviceName) { serviceName = it }
       }
     }
 
@@ -578,8 +390,8 @@ fun DeployScreen(
       Button(
         onClick = {
           onDeploy(
-            if (!createNewApp) selectedAppId else null,
-            if (createNewApp) newAppName else null,
+            state.apps.firstOrNull { it.name == serviceName.trim() }?.id,
+            serviceName.trim(),
             serviceName,
             serviceType,
             sourceMode,
@@ -601,7 +413,7 @@ fun DeployScreen(
             protocol,
             envVars.toList(),
 
-            options.copy(registrySecret = if (sourceMode == "DOCKER") options.registrySecret else "").let {
+            options.copy(portList = if (serviceType == "WEB") ports else emptyList(), registrySecret = if (sourceMode == "DOCKER") options.registrySecret else "").let {
               if (serviceType == "WEB") it else it.copy(healthType = HealthType.DEFAULT, tcpPorts = "")
             },
           )
@@ -684,7 +496,8 @@ private fun ScaleStepper(
 
 @Composable
 private fun Section(title: String, summary: String, expanded: Boolean, onToggle: () -> Unit, content: @Composable () -> Unit) {
-  Column(modifier = Modifier.fillMaxWidth()) {
+  ConsoleCard {
+   Column(modifier = Modifier.padding(horizontal = 18.dp)) {
     Row(
       modifier = Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(vertical = 14.dp),
       verticalAlignment = Alignment.CenterVertically,
@@ -698,7 +511,7 @@ private fun Section(title: String, summary: String, expanded: Boolean, onToggle:
     if (expanded) {
       Column(modifier = Modifier.padding(bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { content() }
     }
-    HorizontalDivider()
+   }
   }
 }
 
