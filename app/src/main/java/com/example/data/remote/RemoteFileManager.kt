@@ -141,10 +141,6 @@ object RemoteFileManager {
     }
   }
 
-  /**
-   * Uploads into a temporary file first, so a failed or interrupted transfer leaves the target
-   * untouched. The final `cat` keeps the target's existing owner and permissions.
-   */
   suspend fun writeFileBytes(
     token: String,
     instanceId: String,

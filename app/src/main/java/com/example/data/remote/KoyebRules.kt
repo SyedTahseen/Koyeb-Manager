@@ -5,7 +5,6 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
-/** Splits a command line into words, keeping quoted text together. */
 fun splitCommandLine(line: String): List<String> {
   val words = mutableListOf<String>()
   val word = StringBuilder()
@@ -33,7 +32,6 @@ fun splitCommandLine(line: String): List<String> {
   return words
 }
 
-/** Koyeb expects repositories as "github.com/owner/name". */
 fun normalizeRepository(input: String): String {
   val path =
     input.trim()
@@ -46,10 +44,6 @@ fun normalizeRepository(input: String): String {
 
 private const val DEFAULT_CPU_TARGET = """[{"average_cpu":{"value":80}}]"""
 
-/**
- * A fixed size must carry no autoscaling targets. A range above one instance needs at least one,
- * so average CPU 80% is used when none is configured.
- */
 fun ScalingDto.withValidTargets(): ScalingDto =
   when {
     min == max -> copy(targets = null)

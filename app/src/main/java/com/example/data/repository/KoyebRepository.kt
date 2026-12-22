@@ -71,7 +71,7 @@ data class EnrichedService(
         else -> service.type.ifBlank { "WEB" }
       }
     }
-  /** A healthy instance if there is one, otherwise any instance. */
+
   val preferredInstance: InstanceDto?
     get() = instances.firstOrNull { it.status.equals("HEALTHY", true) } ?: instances.firstOrNull()
   val publicUrl: String?
@@ -119,7 +119,7 @@ class KoyebRepository(
       val resp = api.getOrganization(auth)
       when {
         resp.isSuccessful -> resp.body()?.organization ?: OrganizationDto(name = "Koyeb Organization")
-        // Some tokens cannot read the organization but can still manage apps.
+
         api.listApps(auth, limit = 1).isSuccessful -> OrganizationDto()
         else -> error(parseError(resp))
       }
@@ -182,7 +182,7 @@ class KoyebRepository(
     executeCall {
       val auth = KoyebHttpClient.bearer(token)
       coroutineScope {
-        // Apps and services are required; the rest degrade to empty lists.
+
         val appsCall = async { allPages { api.listApps(auth, offset = it).bodyOrThrow().apps } }
         val servicesCall = async { allPages { api.listServices(auth, offset = it).bodyOrThrow().services } }
         val deploymentsCall = async { optional("deployments") { api.listDeployments(auth, limit = 100).bodyOrThrow().deployments } }
@@ -395,7 +395,7 @@ class KoyebRepository(
           limit = limit,
           start = from,
         )
-      // An older start can exceed the plan's log retention; fall back to Koyeb's default window.
+
       val first = query(start)
       val logs = (if (!first.isSuccessful && start != null) query(null) else first).bodyOrThrow().data
       logs.reversed().mapIndexed { idx, dto ->
@@ -410,7 +410,6 @@ class KoyebRepository(
       }
     }
 
-  /** Runs a request on IO and wraps failures, without swallowing coroutine cancellation. */
   private suspend fun <T> executeCall(block: suspend () -> T): Result<T> =
     withContext(Dispatchers.IO) {
       runCatching { block() }
@@ -475,7 +474,7 @@ class KoyebRepository(
     const val TAG = "KoyebRepository"
     const val PAGE_SIZE = 100
     const val MAX_ITEMS = 1000
-    // Without this filter Koyeb also returns stopped instances from old deployments.
+
     val LIVE_INSTANCE_STATUSES = listOf("ALLOCATING", "STARTING", "HEALTHY", "UNHEALTHY", "STOPPING", "SLEEPING")
   }
 }

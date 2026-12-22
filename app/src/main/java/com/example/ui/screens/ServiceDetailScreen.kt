@@ -322,7 +322,6 @@ fun ServiceDetailScreen(
     )
   }
 
-  // Edit the newest configuration, not the running one, so a pending change is not reverted.
   val latestDefinition =
     detail.deployments.firstOrNull { it.id == svc.service.latestDeploymentId }?.definition
       ?: detail.deployments.firstOrNull()?.definition
@@ -854,7 +853,7 @@ private fun ScaleConfigDialog(
         val regionList = regions.split(",").map { it.trim().lowercase() }.filter { it.isNotEmpty() }.ifEmpty { listOf("fra") }
         onSave(
           definition.copy(
-            // Keep per-region entries: apply the new range to each of them.
+
             scalings =
               definition.scalings.ifEmpty { listOf(initialScaling) }
                 .map { it.copy(min = minVal, max = maxVal).withValidTargets() },
@@ -914,7 +913,7 @@ private fun ServiceSettingsDialog(
   onDismiss: () -> Unit,
   onSave: (ServiceDefinitionDto) -> Unit,
 ) {
-  // Captured once, so a background refresh does not overwrite what is being typed.
+
   val original = remember { definition }
   val initial = remember { ServiceOptions.from(original) }
   var options by remember { mutableStateOf(initial) }

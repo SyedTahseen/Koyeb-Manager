@@ -353,7 +353,7 @@ fun DeployScreen(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
               )
-              // The branch list only applies while the field still shows the picked repository.
+
               val repo = pickedRepository?.takeIf { repositoryAddress(it) == gitRepo }
               if (repo != null) {
                 TextButton(onClick = { showBranchPicker = true }) { Text("Choose branch") }
@@ -584,7 +584,7 @@ fun DeployScreen(
             portText.toIntOrNull()?.coerceIn(1, 65535) ?: 8000,
             protocol,
             envVars.toList(),
-            // Settings that are hidden for this source or type must not be sent.
+
             options.copy(registrySecret = if (sourceMode == "DOCKER") options.registrySecret else "").let {
               if (serviceType == "WEB") it else it.copy(healthType = HealthType.DEFAULT, tcpPorts = "")
             },

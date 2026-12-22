@@ -74,7 +74,7 @@ private fun parseRaw(raw: String, previous: List<EnvVarDto>): List<EnvVarDto>? {
 
 @Composable
 fun EnvVarEditor(items: SnapshotStateList<EnvVarDto>, allSecrets: List<SecretDto>) {
-  // Registry secrets are only for pulling images, not for variables.
+
   val secrets = allSecrets.filter { it.type != "REGISTRY" }
   var rawText by remember { mutableStateOf<String?>(null) }
 

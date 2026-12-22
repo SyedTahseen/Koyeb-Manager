@@ -387,7 +387,7 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
       repository
         .loadDashboard(token)
         .onSuccess { data ->
-          // Ignore a late response after the account was switched.
+
           if (token != currentToken) return@onSuccess
           val openDetailId = _uiState.value.serviceDetail?.service?.service?.id
           val refreshedDetail =
@@ -614,7 +614,7 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
             instanceTypes = listOf(InstanceTypeScopeDto(type = instanceType.ifBlank { "nano" })),
             scalings =
               listOf(
-                // Workers cannot scale to zero: nothing would ever wake them.
+
                 (if (serviceType == "WEB") minScale.coerceAtLeast(0) else minScale.coerceAtLeast(1)).let { min ->
                   ScalingDto(min = min, max = maxScale.coerceAtLeast(min.coerceAtLeast(1))).withValidTargets()
                 }
@@ -624,7 +624,7 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
             env = cleanEnv,
             docker =
               if (sourceMode == "DOCKER") {
-                // Koyeb takes the executable and its arguments as separate fields.
+
                 val words = splitCommandLine(dockerCommand)
                 DockerSourceDto(
                   image = dockerImage.trim(),
@@ -654,9 +654,7 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
               } else null,
           ).let { options.applyTo(it) }
 
-        // Check everything before creating the app or uploading, so a mistake leaves nothing behind.
         (options.inputError() ?: serviceRuleError(definition, _uiState.value.volumes))?.let { error(it) }
-
 
         val targetAppId =
           if (!existingAppId.isNullOrBlank()) {
@@ -718,7 +716,7 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
               HTTPServer(('0.0.0.0', port), Handler).serve_forever()
               """.trimIndent().toByteArray(),
             "Procfile" to "web: python3 main.py\n".toByteArray(),
-            // The Python buildpack only detects projects that declare dependencies.
+
             "requirements.txt" to ByteArray(0),
           )
         else ->
@@ -784,7 +782,7 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
     repositoryJob =
       viewModelScope.launch {
         _uiState.update { it.copy(git = it.git.copy(isLoading = true, error = null)) }
-        delay(300) // wait for typing to pause
+        delay(300)
         val result = repository.searchRepositories(token, query)
         if (token != currentToken) return@launch
         _uiState.update {
@@ -846,7 +844,7 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
     logJob =
       viewModelScope.launch {
         val history = mutableSetOf<Triple<String, String, String>>()
-        // Without a start time Koyeb only returns the last 15 minutes, which hides older builds.
+
         val deployments = _uiState.value.serviceDetail?.deployments.orEmpty()
         val shown = deploymentId?.let { id -> deployments.firstOrNull { it.id == id } }
           ?: deployments.firstOrNull()?.takeIf { type == "build" }
@@ -1086,7 +1084,6 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
     }
   }
 
-  /** Applies [change] only while the editor still shows [path]. */
   private fun updateEditor(path: String, change: (OpenFileEditorState) -> OpenFileEditorState) {
     _filesState.update { state ->
       val editor = state.editor?.takeIf { it.path == path } ?: return@update state

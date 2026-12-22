@@ -22,7 +22,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
-/** A searchable list in a dialog. [onSearch] runs when it opens and whenever the text changes. */
 @Composable
 fun <T> SearchPickerDialog(
   title: String,

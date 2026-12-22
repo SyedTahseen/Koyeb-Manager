@@ -6,10 +6,6 @@ import com.squareup.moshi.JsonReader
 import com.squareup.moshi.JsonWriter
 import com.squareup.moshi.ToJson
 
-/**
- * Marks a JSON value the app never edits. It is kept verbatim so that updating a service
- * definition does not erase settings such as health checks, volumes or autoscaling targets.
- */
 @Retention(AnnotationRetention.RUNTIME)
 @JsonQualifier
 annotation class RawJson

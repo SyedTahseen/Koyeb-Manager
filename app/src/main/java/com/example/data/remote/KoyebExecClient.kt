@@ -102,7 +102,7 @@ object KoyebExecClient {
     val body =
       JSONObject().apply {
         put("command", JSONArray(command))
-        // Koyeb allocates a TTY unless told not to, which would merge stderr into stdout.
+
         put("disable_tty", !tty)
         if (tty) {
           put(
@@ -193,7 +193,7 @@ object KoyebExecClient {
           errorMessage = "Command timed out after ${timeoutSeconds}s"
         }
       } finally {
-        // close() is a no-op once closed; cancel() covers a socket that never finished opening.
+
         if (!ws.close(NORMAL_CLOSURE, "done") || latch.count > 0) ws.cancel()
       }
 

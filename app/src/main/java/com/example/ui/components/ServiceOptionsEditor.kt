@@ -41,7 +41,6 @@ private fun Field(value: String, label: String, onChange: (String) -> Unit) {
   )
 }
 
-/** Picks the registry secret used to pull a private image. */
 @Composable
 fun RegistrySecretPicker(selected: String, secrets: List<SecretDto>, onSelect: (String) -> Unit) {
   var open by remember { mutableStateOf(false) }
@@ -62,7 +61,6 @@ fun RegistrySecretPicker(selected: String, secrets: List<SecretDto>, onSelect: (
   }
 }
 
-/** Health check, public TCP ports and volume. All optional. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ServiceOptionsEditor(

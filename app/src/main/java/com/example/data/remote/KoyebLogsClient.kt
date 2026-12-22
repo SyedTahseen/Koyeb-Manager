@@ -53,7 +53,6 @@ object KoyebLogsClient {
         urlBuilder.addQueryParameter("service_id", serviceId)
       }
 
-      // Same transport and auth as Koyeb's CLI: a WebSocket, one JSON message per log line.
       val request =
         Request.Builder()
           .url(urlBuilder.build())

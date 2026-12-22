@@ -56,7 +56,7 @@ object KoyebHttpClient {
           Request.Builder()
             .url(parsed)
             .put(bytes.toRequestBody("application/octet-stream".toMediaType()))
-            // The signed storage URL requires this header; Koyeb's CLI sends the same one.
+
             .header("x-goog-content-length-range", "${bytes.size},${bytes.size}")
             .apply { uploadHeaders.forEach { (name, value) -> header(name, value) } }
             .build()

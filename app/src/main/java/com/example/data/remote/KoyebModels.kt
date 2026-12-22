@@ -137,7 +137,7 @@ data class ServiceDefinitionDto(
   val routes: List<RouteDto>? = null,
   val ports: List<PortDto>? = null,
   val env: List<EnvVarDto>? = null,
-  // No invented defaults: whatever Koyeb did not send must not be written back on update.
+
   val regions: List<String> = emptyList(),
   val scalings: List<ScalingDto> = emptyList(),
   @param:Json(name = "instance_types") val instanceTypes: List<InstanceTypeScopeDto> = emptyList(),
@@ -182,7 +182,7 @@ data class EnvVarDto(
 
 @JsonClass(generateAdapter = true)
 data class ScalingDto(
-  // Koyeb may omit zero values, so a missing "min" means scale-to-zero, not 1.
+
   val min: Int = 0,
   val max: Int = 0,
   val scopes: List<String>? = null,

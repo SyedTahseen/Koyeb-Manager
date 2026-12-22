@@ -1,13 +1,12 @@
 package com.example.data.remote
 
 enum class HealthType {
-  /** Keep what Koyeb does on its own, or whatever is already configured and not editable here. */
+
   DEFAULT,
   TCP,
   HTTP,
 }
 
-/** The optional service settings, as typed into the form. */
 data class ServiceOptions(
   val healthType: HealthType = HealthType.DEFAULT,
   val healthPort: String = "",
@@ -27,7 +26,6 @@ data class ServiceOptions(
     return if (ports.size == parts.size) ports.distinct() else null
   }
 
-  /** A problem with what was typed, or null. */
   fun inputError(): String? {
     if (healthType != HealthType.DEFAULT) {
       if (healthPort.toIntOrNull()?.takeIf { it in 1..65535 } == null) return "Health check needs a port from 1 to 65535"
@@ -40,10 +38,6 @@ data class ServiceOptions(
     return null
   }
 
-  /**
-   * Writes these settings into [definition]. Only the parts that differ from [initial] are touched,
-   * so settings this form cannot show (gRPC checks, extra checks, headers) survive an edit.
-   */
   fun applyTo(definition: ServiceDefinitionDto, initial: ServiceOptions = ServiceOptions()): ServiceDefinitionDto {
     var result = definition
 
@@ -121,7 +115,6 @@ data class ServiceOptions(
   }
 }
 
-/** Rules Koyeb documents for these settings, checked before anything is created. */
 fun serviceRuleError(definition: ServiceDefinitionDto, volumes: List<VolumeDto>): String? {
   val web = definition.type.equals("WEB", true)
   if (!web && !definition.healthChecks.isNullOrEmpty()) return "Health checks are only for web services"
