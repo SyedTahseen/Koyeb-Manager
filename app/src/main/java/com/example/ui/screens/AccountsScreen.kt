@@ -42,7 +42,7 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -94,7 +94,7 @@ fun AccountsScreen(
   val subTabs = listOf("Accounts", "Apps", "Secrets", "Domains", "Prefs")
 
   Column(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-    TabRow(selectedTabIndex = subTab, containerColor = MaterialTheme.colorScheme.background) {
+    ScrollableTabRow(selectedTabIndex = subTab, containerColor = MaterialTheme.colorScheme.background, edgePadding = 8.dp) {
       subTabs.forEachIndexed { idx, label ->
         Tab(
           selected = subTab == idx,

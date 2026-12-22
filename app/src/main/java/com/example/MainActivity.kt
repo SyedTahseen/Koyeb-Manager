@@ -208,9 +208,7 @@ private fun KoyebApp(
               modifier =
                 Modifier
                   .padding(vertical = 8.dp)
-                  .size(36.dp)
-                  .background(androidx.compose.ui.graphics.Color.White, androidx.compose.foundation.shape.CircleShape)
-                  .padding(2.dp),
+                  .size(36.dp),
             )
           },
         ) {

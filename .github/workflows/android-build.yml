@@ -65,23 +65,42 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: bash gradlew assembleRelease -PappVersion="$VERSION" --stacktrace
 
-      - name: Rename APK
+      - name: Rename APKs
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk "dist/Koyeb-$VERSION.apk"
+          for ABI in arm64-v8a armeabi-v7a universal; do
+            cp "app/build/outputs/apk/release/app-$ABI-release.apk" "dist/Koyeb-$VERSION-$ABI.apk"
+          done
+          ls -lh dist
 
-      - name: Verify APK signing key
+      - name: Verify APK signing keys
         run: |
           APKSIGNER=$(ls $ANDROID_HOME/build-tools/*/apksigner | sort -V | tail -1)
-          $APKSIGNER verify --print-certs "dist/Koyeb-$VERSION.apk" | tee certs.txt
-          if grep -qi "Android Debug" certs.txt; then
-            echo "::warning::APK is signed with the DEBUG key - secrets not picked up"
-          fi
+          for APK in dist/*.apk; do
+            $APKSIGNER verify --print-certs "$APK" | tee certs.txt
+            if grep -qi "Android Debug" certs.txt; then
+              echo "::warning::$APK is signed with the DEBUG key - secrets not picked up"
+            fi
+          done
 
-      - name: Upload APK (not zipped)
+      - name: Upload arm64-v8a APK
         uses: actions/upload-artifact@v7
         with:
-          path: dist/Koyeb-${{ env.VERSION }}.apk
+          path: dist/Koyeb-${{ env.VERSION }}-arm64-v8a.apk
+          archive: false
+          if-no-files-found: error
+
+      - name: Upload armeabi-v7a APK
+        uses: actions/upload-artifact@v7
+        with:
+          path: dist/Koyeb-${{ env.VERSION }}-armeabi-v7a.apk
+          archive: false
+          if-no-files-found: error
+
+      - name: Upload universal APK
+        uses: actions/upload-artifact@v7
+        with:
+          path: dist/Koyeb-${{ env.VERSION }}-universal.apk
           archive: false
           if-no-files-found: error
 
@@ -89,5 +108,5 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v3
         with:
-          files: dist/Koyeb-${{ env.VERSION }}.apk
+          files: dist/*.apk
           generate_release_notes: true

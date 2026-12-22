@@ -199,26 +199,28 @@ fun ServiceDetailScreen(
           MonoBadge(svc.service.type.ifBlank { "WEB" })
         }
 
-        Button(
-          onClick = { onRedeploy(true) },
-          modifier = Modifier.fillMaxWidth().height(52.dp).testTag("detail_redeploy_button"),
-        ) {
-          Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-          Spacer(Modifier.width(8.dp))
-          Text("Redeploy")
-        }
         Row(
           modifier = Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.spacedBy(8.dp),
           verticalAlignment = Alignment.CenterVertically,
         ) {
+          Button(
+            onClick = { onRedeploy(true) },
+            contentPadding = PaddingValues(horizontal = 8.dp),
+            modifier = Modifier.weight(1f).height(52.dp).testTag("detail_redeploy_button"),
+          ) {
+            Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Redeploy", maxLines = 1, softWrap = false)
+          }
           OutlinedButton(
             onClick = { if (isPaused) onResume() else onPause() },
+            contentPadding = PaddingValues(horizontal = 8.dp),
             modifier = Modifier.weight(1f).height(52.dp).testTag("detail_pause_resume_button"),
           ) {
             Icon(if (isPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
-            Text(if (isPaused) "Resume" else "Pause")
+            Text(if (isPaused) "Resume" else "Pause", maxLines = 1, softWrap = false)
           }
           Box {
             IconButton(onClick = { showActionsMenu = true }) {
@@ -593,22 +595,24 @@ private fun InstancesSubTab(
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
               Button(
                 onClick = { onOpenConsole(inst.id) },
-                modifier = Modifier.fillMaxWidth().height(48.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp),
+                modifier = Modifier.weight(1f).height(48.dp),
               ) {
                 Icon(Icons.Rounded.Terminal, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Shell Exec")
+                Text("Shell Exec", maxLines = 1, softWrap = false)
               }
               OutlinedButton(
                 onClick = { onOpenFiles(inst.id) },
-                modifier = Modifier.fillMaxWidth().height(48.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp),
+                modifier = Modifier.weight(1f).height(48.dp),
               ) {
                 Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Files")
+                Text("Files", maxLines = 1, softWrap = false)
               }
             }
           }

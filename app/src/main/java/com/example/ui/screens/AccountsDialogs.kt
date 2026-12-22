@@ -77,7 +77,7 @@ fun OnboardingHeroScreen(
     Image(
       painter = painterResource(R.drawable.ic_koyeb_logo),
       contentDescription = stringResource(R.string.cd_brand_logo),
-      modifier = Modifier.size(72.dp).background(Color.White, CircleShape).padding(3.dp),
+      modifier = Modifier.size(72.dp),
     )
     Spacer(Modifier.height(24.dp))
     Text("Koyeb", style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onBackground)

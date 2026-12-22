@@ -58,6 +58,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -113,6 +114,12 @@ fun FilesScreen(
   onEditorClose: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
+  LaunchedEffect(state.selectedInstanceId) {
+    if (state.selectedInstanceId != null && state.entries.isEmpty() && !state.isLoading && state.error == null) {
+      onRefresh()
+    }
+  }
+
   state.editor?.let { editor ->
     RemoteFileEditorView(
       editor = editor,
