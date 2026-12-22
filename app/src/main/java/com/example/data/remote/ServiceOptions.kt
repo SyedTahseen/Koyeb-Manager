@@ -122,6 +122,13 @@ fun serviceRuleError(definition: ServiceDefinitionDto, volumes: List<VolumeDto>)
     if (!web) return "Public TCP ports are only for web services"
     if (definition.scalings.any { it.min == 0 }) return "Public TCP ports do not work with scale-to-zero. Set Min Scale to 1"
   }
+  if (definition.instanceTypes.firstOrNull()?.type == "free") {
+    if (!web) return "The Free instance only runs web services"
+    if (definition.regions != listOf("fra") && definition.regions != listOf("was")) {
+      return "The Free instance needs exactly one region: FRA or WAS"
+    }
+    if (!definition.proxyPorts.isNullOrEmpty()) return "Public TCP ports do not work with the Free instance's scale-to-zero"
+  }
   val mounts = definition.volumes.orEmpty()
   if (mounts.isNotEmpty()) {
     if (definition.scalings.any { it.min != 1 || it.max != 1 }) return "A volume needs Min and Max Scale set to 1"

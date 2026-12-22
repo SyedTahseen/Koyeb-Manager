@@ -620,6 +620,9 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
 
                 (if (serviceType == "WEB") minScale.coerceAtLeast(0) else minScale.coerceAtLeast(1)).let { min ->
                   ScalingDto(min = min, max = maxScale.coerceAtLeast(min.coerceAtLeast(1))).withValidTargets()
+                }.let {
+                  // Koyeb fixes the Free instance at 0 to 1 with scale-to-zero.
+                  if (instanceType == "free") ScalingDto(min = 0, max = 1) else it
                 }
               ),
             ports = if (serviceType == "WEB") listOf(PortDto(port = port, protocol = protocol)) else null,

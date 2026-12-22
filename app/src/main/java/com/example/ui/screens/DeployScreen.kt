@@ -7,6 +7,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -30,7 +31,9 @@ import androidx.compose.material.icons.rounded.ViewInAr
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -188,7 +191,7 @@ fun DeployScreen(
           )
         }
     }
-  var selectedInstanceType by remember { mutableStateOf("nano") }
+  var selectedInstanceType by remember { mutableStateOf("free") }
   var minScale by remember { mutableIntStateOf(1) }
   var maxScale by remember { mutableIntStateOf(1) }
   var portText by remember { mutableStateOf("8000") }
@@ -209,10 +212,12 @@ fun DeployScreen(
         else -> true
       }
 
+  var open by remember { mutableStateOf("Source") }
+
   LazyColumn(
     modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
-    verticalArrangement = Arrangement.spacedBy(14.dp),
+    verticalArrangement = Arrangement.spacedBy(0.dp),
   ) {
     item {
       SectionHeader(
@@ -222,77 +227,18 @@ fun DeployScreen(
     }
 
     item {
-      ConsoleCard {
-        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-          Text("1. App & Service", style = MaterialTheme.typography.titleMedium)
-
-          if (state.apps.isNotEmpty()) {
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-              SegmentedButton(
-                selected = !createNewApp,
-                onClick = { createNewApp = false },
-                shape = SegmentedButtonDefaults.itemShape(0, 2),
-              ) { Text("Existing App") }
-              SegmentedButton(
-                selected = createNewApp,
-                onClick = { createNewApp = true },
-                shape = SegmentedButtonDefaults.itemShape(1, 2),
-              ) { Text("New App") }
-            }
-          }
-
-          if (!createNewApp && state.apps.isNotEmpty()) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-              state.apps.forEach { app ->
-                FilterChip(
-                  selected = selectedAppId == app.id,
-                  onClick = { selectedAppId = app.id },
-                  label = { Text(app.name) },
-                )
-              }
-            }
-          } else {
-            OutlinedTextField(
-              value = newAppName,
-              onValueChange = { newAppName = it },
-              label = { Text("New App Name") },
-              placeholder = { Text("my-koyeb-app") },
-              singleLine = true,
-              modifier = Modifier.fillMaxWidth().testTag("deploy_app_name_input"),
-            )
-          }
-
-          OutlinedTextField(
-            value = serviceName,
-            onValueChange = { serviceName = it },
-            label = { Text("Service Name") },
-            placeholder = { Text("api-server") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth().testTag("deploy_service_name_input"),
-          )
-
-          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(
-              selected = serviceType == "WEB",
-              onClick = { serviceType = "WEB" },
-              label = { Text("Web Service") },
-            )
-            FilterChip(
-              selected = serviceType == "WORKER",
-              onClick = { serviceType = "WORKER" },
-              label = { Text("Worker") },
-            )
-          }
+      Section("Service type", if (serviceType == "WEB") "Web service" else "Worker", open == "Service type", { open = if (open == "Service type") "" else "Service type" }) {
+        if (selectedInstanceType == "free") {
+          Text("Workers are not available with the Free instance.", style = MaterialTheme.typography.bodySmall)
         }
+        OptionCard("Web service", "Accessible from the internet and the service mesh", serviceType == "WEB") { serviceType = "WEB" }
+        OptionCard("Worker", "Runs in the background, not internet accessible", serviceType == "WORKER", selectedInstanceType != "free") { serviceType = "WORKER" }
       }
     }
 
     item {
-      ConsoleCard {
-        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-          Text("2. Deployment Source", style = MaterialTheme.typography.titleMedium)
-
-          val modes = listOf("DOCKER" to "Docker", "GIT" to "Git Repo", "ARCHIVE" to "Archive")
+      Section("Source", when (sourceMode) { "GIT" -> gitRepo.ifBlank { "Git repository" }; "DOCKER" -> dockerImage; else -> "Archive" }, open == "Source", { open = if (open == "Source") "" else "Source" }) {
+        val modes = listOf("DOCKER" to "Docker", "GIT" to "Git Repo", "ARCHIVE" to "Archive")
           SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
             modes.forEachIndexed { idx, (key, label) ->
               SegmentedButton(
@@ -358,43 +304,7 @@ fun DeployScreen(
               if (repo != null) {
                 TextButton(onClick = { showBranchPicker = true }) { Text("Choose branch") }
               }
-              Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                  selected = gitBuilder == "buildpack",
-                  onClick = { gitBuilder = "buildpack" },
-                  label = { Text("Buildpack") },
-                )
-                FilterChip(
-                  selected = gitBuilder == "docker",
-                  onClick = { gitBuilder = "docker" },
-                  label = { Text("Dockerfile") },
-                )
-              }
-              if (gitBuilder == "buildpack") {
-                OutlinedTextField(
-                  value = gitBuildCmd,
-                  onValueChange = { gitBuildCmd = it },
-                  label = { Text("Build Command (optional)") },
-                  singleLine = true,
-                  modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                  value = gitRunCmd,
-                  onValueChange = { gitRunCmd = it },
-                  label = { Text("Run Command (optional)") },
-                  singleLine = true,
-                  modifier = Modifier.fillMaxWidth(),
-                )
-              } else {
-                OutlinedTextField(
-                  value = gitDockerfile,
-                  onValueChange = { gitDockerfile = it },
-                  label = { Text("Dockerfile Path") },
-                  singleLine = true,
-                  modifier = Modifier.fillMaxWidth(),
-                )
-              }
-            }
+          }
             "ARCHIVE" -> {
               Text(
                 "Pick a local .tar.gz source archive from your device, or deploy a ready-to-run starter app.",
@@ -432,16 +342,61 @@ fun DeployScreen(
               }
             }
           }
-        }
+      }
+    }
+
+    if (sourceMode == "GIT") {
+    item {
+      Section("Builder", if (gitBuilder == "docker") "Dockerfile" else "Buildpack", open == "Builder", { open = if (open == "Builder") "" else "Builder" }) {
+        OptionCard("Buildpack", "Detects the language and builds a runnable image", gitBuilder == "buildpack") { gitBuilder = "buildpack" }
+        OptionCard("Dockerfile", "Builds the image from your repository's Dockerfile", gitBuilder == "docker") { gitBuilder = "docker" }
+        if (gitBuilder == "buildpack") {
+                OutlinedTextField(
+                  value = gitBuildCmd,
+                  onValueChange = { gitBuildCmd = it },
+                  label = { Text("Build Command (optional)") },
+                  singleLine = true,
+                  modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                  value = gitRunCmd,
+                  onValueChange = { gitRunCmd = it },
+                  label = { Text("Run Command (optional)") },
+                  singleLine = true,
+                  modifier = Modifier.fillMaxWidth(),
+                )
+              } else {
+                OutlinedTextField(
+                  value = gitDockerfile,
+                  onValueChange = { gitDockerfile = it },
+                  label = { Text("Dockerfile Path") },
+                  singleLine = true,
+                  modifier = Modifier.fillMaxWidth(),
+                )
+              }
+      }
+    }
+    }
+
+    item {
+      Section("Environment variables", "${envVars.size} variables", open == "Environment variables", { open = if (open == "Environment variables") "" else "Environment variables" }) {
+        EnvVarEditor(envVars, state.secrets)
       }
     }
 
     item {
-      ConsoleCard {
-        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-          Text("3. Regions & Compute", style = MaterialTheme.typography.titleMedium)
-
-          Text("Regions", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      Section("Instance", "$selectedInstanceType · ${selectedRegions.joinToString().uppercase()}", open == "Instance", { open = if (open == "Instance") "" else "Instance" }) {
+        Text("Instance Size", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+          FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            availableInstanceTypes.forEach { (id, label) ->
+              FilterChip(
+                selected = selectedInstanceType == id,
+                onClick = { selectedInstanceType = id },
+                label = { Text(label) },
+              )
+            }
+          }
+        Text("Regions", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
           FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             availableRegions.forEach { (id, name) ->
               val selected = selectedRegions.contains(id)
@@ -455,28 +410,45 @@ fun DeployScreen(
               )
             }
           }
+      }
+    }
 
-          Text("Instance Size", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-          FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            availableInstanceTypes.forEach { (id, label) ->
-              FilterChip(
-                selected = selectedInstanceType == id,
-                onClick = { selectedInstanceType = id },
-                label = { Text(label) },
-              )
-            }
-          }
-
-          Row(
+    item {
+      Section("Scaling", if (selectedInstanceType == "free") "0 to 1 (fixed on Free)" else "$minScale to $maxScale", open == "Scaling", { open = if (open == "Scaling") "" else "Scaling" }) {
+        Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
           ) {
-            ScaleStepper("Min Scale", minScale, onDecrement = { if (minScale > 0) minScale-- }, onIncrement = { minScale++; if (maxScale < minScale) maxScale = minScale }, Modifier.weight(1f))
-            ScaleStepper("Max Scale", maxScale, onDecrement = { if (maxScale > minScale.coerceAtLeast(1)) maxScale-- }, onIncrement = { maxScale++ }, Modifier.weight(1f))
+            ScaleStepper("Min Scale", if (selectedInstanceType == "free") 0 else minScale, onDecrement = { if (selectedInstanceType != "free" && minScale > 0) minScale-- }, onIncrement = { if (selectedInstanceType != "free") { minScale++; if (maxScale < minScale) maxScale = minScale } }, Modifier.weight(1f))
+            ScaleStepper("Max Scale", if (selectedInstanceType == "free") 1 else maxScale, onDecrement = { if (selectedInstanceType != "free" && maxScale > minScale.coerceAtLeast(1)) maxScale-- }, onIncrement = { if (selectedInstanceType != "free") maxScale++ }, Modifier.weight(1f))
           }
+      }
+    }
 
-          if (serviceType == "WEB") {
+    item {
+      Section("Volumes", if (options.volumeId.isBlank()) "None" else "1 attached", open == "Volumes", { open = if (open == "Volumes") "" else "Volumes" }) {
+        ServiceOptionsEditor(
+            options = options,
+          part = "volume",
+            onChange = { options = it },
+            isWeb = serviceType == "WEB",
+            defaultPort = portText,
+            volumes = state.volumes,
+            onVolumePicked = { volume ->
+              selectedRegions.clear()
+              selectedRegions.add(volume.region)
+              minScale = 1
+              maxScale = 1
+            },
+          )
+      }
+    }
+
+    if (serviceType == "WEB") {
+    item {
+      Section("Ports", "$portText · ${protocol.uppercase()}", open == "Ports", { open = if (open == "Ports") "" else "Ports" }) {
+        if (serviceType == "WEB") {
             OutlinedTextField(
               value = portText,
               onValueChange = { portText = it.filter(Char::isDigit).take(5) },
@@ -496,34 +468,9 @@ fun DeployScreen(
               }
             }
           }
-        }
-      }
-    }
-
-    item {
-      ConsoleCard {
-        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-          ) {
-            Text("4. Environment Variables", style = MaterialTheme.typography.titleMedium)
-            if (state.secrets.isNotEmpty()) {
-              MonoBadge("${state.secrets.size} secrets")
-            }
-          }
-          EnvVarEditor(envVars, state.secrets)
-        }
-      }
-    }
-
-    item {
-      ConsoleCard {
-        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-          Text("5. Advanced (optional)", style = MaterialTheme.typography.titleMedium)
-          ServiceOptionsEditor(
+        ServiceOptionsEditor(
             options = options,
+          part = "tcp",
             onChange = { options = it },
             isWeb = serviceType == "WEB",
             defaultPort = portText,
@@ -535,7 +482,76 @@ fun DeployScreen(
               maxScale = 1
             },
           )
-        }
+      }
+    }
+    }
+
+    if (serviceType == "WEB") {
+    item {
+      Section("Health checks", options.healthType.name, open == "Health checks", { open = if (open == "Health checks") "" else "Health checks" }) {
+        ServiceOptionsEditor(
+            options = options,
+          part = "health",
+            onChange = { options = it },
+            isWeb = serviceType == "WEB",
+            defaultPort = portText,
+            volumes = state.volumes,
+            onVolumePicked = { volume ->
+              selectedRegions.clear()
+              selectedRegions.add(volume.region)
+              minScale = 1
+              maxScale = 1
+            },
+          )
+      }
+    }
+    }
+
+    item {
+      Section("Service name", serviceName.ifBlank { "Required" }, open == "Service name", { open = if (open == "Service name") "" else "Service name" }) {
+        if (state.apps.isNotEmpty()) {
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+              SegmentedButton(
+                selected = !createNewApp,
+                onClick = { createNewApp = false },
+                shape = SegmentedButtonDefaults.itemShape(0, 2),
+              ) { Text("Existing App") }
+              SegmentedButton(
+                selected = createNewApp,
+                onClick = { createNewApp = true },
+                shape = SegmentedButtonDefaults.itemShape(1, 2),
+              ) { Text("New App") }
+            }
+          }
+
+          if (!createNewApp && state.apps.isNotEmpty()) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+              state.apps.forEach { app ->
+                FilterChip(
+                  selected = selectedAppId == app.id,
+                  onClick = { selectedAppId = app.id },
+                  label = { Text(app.name) },
+                )
+              }
+            }
+          } else {
+            OutlinedTextField(
+              value = newAppName,
+              onValueChange = { newAppName = it },
+              label = { Text("New App Name") },
+              placeholder = { Text("my-koyeb-app") },
+              singleLine = true,
+              modifier = Modifier.fillMaxWidth().testTag("deploy_app_name_input"),
+            )
+          }
+        OutlinedTextField(
+            value = serviceName,
+            onValueChange = { serviceName = it },
+            label = { Text("Service Name") },
+            placeholder = { Text("api-server") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().testTag("deploy_service_name_input"),
+          )
       }
     }
 
@@ -661,6 +677,44 @@ private fun ScaleStepper(
         IconButton(onClick = onDecrement) { Text("−", style = MaterialTheme.typography.titleLarge) }
         Text(value.toString(), style = MaterialTheme.typography.titleLarge)
         IconButton(onClick = onIncrement) { Text("+", style = MaterialTheme.typography.titleLarge) }
+      }
+    }
+  }
+}
+
+@Composable
+private fun Section(title: String, summary: String, expanded: Boolean, onToggle: () -> Unit, content: @Composable () -> Unit) {
+  Column(modifier = Modifier.fillMaxWidth()) {
+    Row(
+      modifier = Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(vertical = 14.dp),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Column(modifier = Modifier.weight(1f)) {
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      }
+      Text(if (expanded) "▴" else "▾", style = MaterialTheme.typography.titleLarge)
+    }
+    if (expanded) {
+      Column(modifier = Modifier.padding(bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { content() }
+    }
+    HorizontalDivider()
+  }
+}
+
+@Composable
+private fun OptionCard(title: String, description: String, selected: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
+  Surface(
+    shape = MaterialTheme.shapes.medium,
+    border = BorderStroke(1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
+    modifier = Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onClick),
+  ) {
+    Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+      RadioButton(selected = selected, onClick = null, enabled = enabled)
+      Spacer(Modifier.width(12.dp))
+      Column {
+        Text(title, style = MaterialTheme.typography.titleSmall)
+        Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
       }
     }
   }

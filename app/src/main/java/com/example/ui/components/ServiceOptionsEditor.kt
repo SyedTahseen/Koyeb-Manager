@@ -70,10 +70,11 @@ fun ServiceOptionsEditor(
   defaultPort: String,
   volumes: List<VolumeDto>,
   volumeLocked: Boolean = false,
+  part: String? = null,
   onVolumePicked: (VolumeDto) -> Unit = {},
 ) {
   Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-    if (isWeb) {
+    if (isWeb && (part == null || part == "health")) {
       Text("Health check", style = MaterialTheme.typography.labelLarge)
       FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf(HealthType.DEFAULT to "Default", HealthType.TCP to "TCP", HealthType.HTTP to "HTTP").forEach { (type, label) ->
@@ -97,12 +98,14 @@ fun ServiceOptionsEditor(
         Field(options.timeout, "Timeout") { onChange(options.copy(timeout = it)) }
         Field(options.restartLimit, "Restart limit") { onChange(options.copy(restartLimit = it)) }
       }
-
+    }
+    if (isWeb && (part == null || part == "tcp")) {
       Text("Public TCP ports", style = MaterialTheme.typography.labelLarge)
       Field(options.tcpPorts, "Ports, for example 5432, 22") { onChange(options.copy(tcpPorts = it)) }
       Hint("Koyeb assigns a public host and port. Needs Min Scale of 1 or more.")
     }
 
+    if (part != null && part != "volume") return@Column
     Text("Volume", style = MaterialTheme.typography.labelLarge)
     val attached = volumes.firstOrNull { it.id == options.volumeId }
     if (volumeLocked) {
