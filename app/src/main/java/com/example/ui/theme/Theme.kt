@@ -14,55 +14,40 @@ import androidx.compose.ui.unit.dp
 
 data class StatusColors(
   val healthy: Color,
-  val healthyContainer: Color,
   val warning: Color,
-  val warningContainer: Color,
   val error: Color,
   val errorContainer: Color,
-  val info: Color,
-  val infoContainer: Color,
   val border: Color,
-  val isDark: Boolean,
 )
 
 private val DarkStatusColors =
   StatusColors(
     healthy = MintEmerald,
-    healthyContainer = MintEmeraldDim,
     warning = AmberWarn,
-    warningContainer = AmberWarnDim,
     error = CoralError,
     errorContainer = CoralErrorDim,
-    info = SkyCyan,
-    infoContainer = SkyCyanDim,
     border = ObsidianOutline,
-    isDark = true,
   )
 
 private val LightStatusColors =
   StatusColors(
     healthy = DeepEmerald,
-    healthyContainer = DeepEmeraldContainer,
     warning = DeepAmber,
-    warningContainer = Color(0xFFFEF3C7),
     error = DeepCoral,
     errorContainer = Color(0xFFFFE4E6),
-    info = DeepSky,
-    infoContainer = DeepSkyContainer,
     border = PaperOutline,
-    isDark = false,
   )
 
 val LocalStatusColors = staticCompositionLocalOf { DarkStatusColors }
 
 private val DarkColorScheme =
   darkColorScheme(
-    primary = VioletPrimary,
-    onPrimary = OnVioletPrimary,
-    primaryContainer = VioletPrimaryDim,
+    primary = AccentLight,
+    onPrimary = OnAccentLight,
+    primaryContainer = AccentLightDim,
     onPrimaryContainer = SlateTextPrimary,
     secondary = SlateTextSecondary,
-    onSecondary = OnVioletPrimary,
+    onSecondary = OnAccentLight,
     secondaryContainer = ObsidianSurfaceHigh,
     onSecondaryContainer = SlateTextSecondary,
     tertiary = SkyCyan,

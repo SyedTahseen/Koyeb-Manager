@@ -1,6 +1,5 @@
 package com.example.ui.screens
 
-import androidx.compose.material.icons.rounded.MoreVert
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.BackHandler
@@ -39,6 +38,7 @@ import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.NoteAdd
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Save
@@ -46,7 +46,6 @@ import androidx.compose.material.icons.rounded.Sort
 import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -58,8 +57,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -81,9 +80,10 @@ import com.example.data.repository.EnrichedService
 import com.example.ui.FileSortMode
 import com.example.ui.FilesUiState
 import com.example.ui.OpenFileEditorState
+import com.example.ui.components.ConfirmDialog
 import com.example.ui.components.ConsoleCard
 import com.example.ui.components.MonoBadge
-import com.example.ui.components.formatShortId
+import com.example.ui.components.instanceTargets
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.KoyebThemeExtras
 import com.example.ui.theme.TerminalBg
@@ -162,14 +162,9 @@ fun FilesScreen(
       }
     }
 
-  val targets =
-    remember(services) {
-      services.flatMap { svc ->
-        svc.instances.map { inst -> Triple(svc, inst, "${svc.service.name} · ${formatShortId(inst.id)} (${inst.region.uppercase()})") }
-      }
-    }
+  val targets = remember(services) { instanceTargets(services) }
   val activeLabel =
-    targets.firstOrNull { it.second.id == state.selectedInstanceId }?.third
+    targets.firstOrNull { it.instance.id == state.selectedInstanceId }?.label
       ?: "Select running instance"
 
   val displayEntries =
@@ -216,9 +211,10 @@ fun FilesScreen(
           )
         }
         DropdownMenu(expanded = targetMenuOpen, onDismissRequest = { targetMenuOpen = false }) {
-          targets.forEach { (svc, inst, label) ->
+          targets.forEach { target ->
+            val (svc, inst) = target
             DropdownMenuItem(
-              text = { Text(label, fontFamily = JetBrainsMonoFontFamily, fontSize = 12.sp) },
+              text = { Text(target.label, fontFamily = JetBrainsMonoFontFamily, fontSize = 12.sp) },
               onClick = {
                 targetMenuOpen = false
                 onSelectTarget(svc.service.id, inst.id)
@@ -432,7 +428,7 @@ fun FilesScreen(
     SingleInputDialog(
       title = "Permissions (chmod)",
       label = "Octal mode (e.g. 644, 755)",
-      initial = "644",
+      initial = if (entry.isDirectory || 'x' in entry.permissions) "755" else "644",
       confirmLabel = "Apply",
       onDismiss = { chmodTarget = null },
       onConfirm = {
@@ -443,25 +439,13 @@ fun FilesScreen(
   }
 
   deleteTarget?.let { entry ->
-    AlertDialog(
-      onDismissRequest = { deleteTarget = null },
-      title = { Text("Delete ${entry.name}?") },
-      text = {
-        Text(
-          if (entry.isDirectory) "This runs rm -rf on the folder and all contents inside ${entry.fullPath}."
-          else "This permanently deletes ${entry.fullPath} from the running instance."
-        )
-      },
-      confirmButton = {
-        Button(
-          onClick = {
-            deleteTarget = null
-            onDelete(entry)
-          },
-          colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-        ) { Text("Delete") }
-      },
-      dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("Cancel") } },
+    ConfirmDialog(
+      title = "Delete ${entry.name}?",
+      message =
+        if (entry.isDirectory) "This runs rm -rf on the folder and all contents inside ${entry.fullPath}."
+        else "This permanently deletes ${entry.fullPath} from the running instance.",
+      onConfirm = { onDelete(entry) },
+      onDismiss = { deleteTarget = null },
     )
   }
 
@@ -626,7 +610,7 @@ private fun RemoteFileEditorView(
       }
       Button(
         onClick = onSave,
-        enabled = editor.isDirty && !editor.isSaving && !editor.isLoading,
+        enabled = editor.isDirty && !editor.isSaving && !editor.isLoading && !editor.loadFailed,
         modifier = Modifier.padding(end = 4.dp).height(48.dp).testTag("file_editor_save_button"),
       ) {
         Icon(Icons.Rounded.Save, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -651,7 +635,7 @@ private fun RemoteFileEditorView(
       value = editor.content,
       onValueChange = onChange,
       textStyle = TextStyle(fontFamily = JetBrainsMonoFontFamily, fontSize = 12.sp, lineHeight = 18.sp),
-      enabled = !editor.isLoading,
+      enabled = !editor.isLoading && !editor.loadFailed,
       modifier = Modifier.fillMaxSize().padding(12.dp).testTag("file_editor_content"),
       shape = MaterialTheme.shapes.medium,
     )

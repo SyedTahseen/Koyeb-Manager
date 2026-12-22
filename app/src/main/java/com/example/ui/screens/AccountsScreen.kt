@@ -29,20 +29,19 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
-import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -61,7 +60,11 @@ import androidx.compose.ui.unit.dp
 import com.example.data.local.AccountEntity
 import com.example.data.local.ThemeMode
 import com.example.data.local.UserPreferences
+import com.example.data.remote.AppDto
+import com.example.data.remote.DomainDto
+import com.example.data.remote.SecretDto
 import com.example.ui.MainUiState
+import com.example.ui.components.ConfirmDialog
 import com.example.ui.components.ConsoleCard
 import com.example.ui.components.MonoBadge
 import com.example.ui.components.StatusPill
@@ -220,17 +223,12 @@ private fun AccountsListPane(
   }
 
   deleteTarget?.let { acc ->
-    AlertDialog(
-      onDismissRequest = { deleteTarget = null },
-      title = { Text("Remove ${acc.label}?") },
-      text = { Text("Removes the encrypted API token from this device. Your Koyeb services remain running.") },
-      confirmButton = {
-        Button(
-          onClick = { onDelete(acc); deleteTarget = null },
-          colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-        ) { Text("Remove") }
-      },
-      dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("Cancel") } },
+    ConfirmDialog(
+      title = "Remove ${acc.label}?",
+      message = "Removes the encrypted API token from this device. Your Koyeb services remain running.",
+      confirmLabel = "Remove",
+      onConfirm = { onDelete(acc) },
+      onDismiss = { deleteTarget = null },
     )
   }
 }
@@ -239,6 +237,7 @@ private fun AccountsListPane(
 private fun AppsPane(state: MainUiState, onCreate: (String) -> Unit, onDelete: (String) -> Unit) {
   var showCreate by remember { mutableStateOf(false) }
   var appName by remember { mutableStateOf("") }
+  var deleteTarget by remember { mutableStateOf<AppDto?>(null) }
 
   LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
     item {
@@ -260,12 +259,21 @@ private fun AppsPane(state: MainUiState, onCreate: (String) -> Unit, onDelete: (
               Text(formatRelativeTime(app.updatedAt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
           }
-          IconButton(onClick = { onDelete(app.id) }) {
+          IconButton(onClick = { deleteTarget = app }) {
             Icon(Icons.Rounded.Delete, contentDescription = "Delete app", tint = MaterialTheme.colorScheme.error)
           }
         }
       }
     }
+  }
+
+  deleteTarget?.let { app ->
+    ConfirmDialog(
+      title = "Delete ${app.name}?",
+      message = "This permanently deletes the app and its services.",
+      onConfirm = { onDelete(app.id) },
+      onDismiss = { deleteTarget = null },
+    )
   }
 
   if (showCreate) {
@@ -292,6 +300,7 @@ private fun SecretsPane(
 ) {
   var showCreate by remember { mutableStateOf(false) }
   var rotateTargetId by remember { mutableStateOf<Pair<String, String>?>(null) }
+  var deleteTarget by remember { mutableStateOf<SecretDto?>(null) }
   var name by remember { mutableStateOf("") }
   var value by remember { mutableStateOf("") }
 
@@ -312,15 +321,26 @@ private fun SecretsPane(
             Text(secret.name, fontFamily = JetBrainsMonoFontFamily, style = MaterialTheme.typography.titleSmall)
             Text("${secret.type} • Updated ${formatRelativeTime(secret.updatedAt)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
           }
-          IconButton(onClick = { value = ""; rotateTargetId = secret.id to secret.name }) {
-            Icon(Icons.Rounded.Edit, contentDescription = "Rotate secret value")
+          if (secret.type == "SIMPLE") {
+            IconButton(onClick = { value = ""; rotateTargetId = secret.id to secret.name }) {
+              Icon(Icons.Rounded.Edit, contentDescription = "Rotate secret value")
+            }
           }
-          IconButton(onClick = { onDelete(secret.id) }) {
+          IconButton(onClick = { deleteTarget = secret }) {
             Icon(Icons.Rounded.Delete, contentDescription = "Delete secret", tint = MaterialTheme.colorScheme.error)
           }
         }
       }
     }
+  }
+
+  deleteTarget?.let { secret ->
+    ConfirmDialog(
+      title = "Delete ${secret.name}?",
+      message = "Services that reference this secret may fail on their next deployment.",
+      onConfirm = { onDelete(secret.id) },
+      onDismiss = { deleteTarget = null },
+    )
   }
 
   if (showCreate) {
@@ -376,6 +396,7 @@ private fun DomainsPane(
 ) {
   var showCreate by remember { mutableStateOf(false) }
   var domainName by remember { mutableStateOf("") }
+  var deleteTarget by remember { mutableStateOf<DomainDto?>(null) }
   var selectedAppId by remember(state.apps) { mutableStateOf(state.apps.firstOrNull()?.id.orEmpty()) }
 
   LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -407,13 +428,22 @@ private fun DomainsPane(
             Icon(Icons.Rounded.Refresh, contentDescription = "Refresh domain status")
           }
           if (domain.type == "CUSTOM") {
-            IconButton(onClick = { onDelete(domain.id) }) {
+            IconButton(onClick = { deleteTarget = domain }) {
               Icon(Icons.Rounded.Delete, contentDescription = "Delete domain", tint = MaterialTheme.colorScheme.error)
             }
           }
         }
       }
     }
+  }
+
+  deleteTarget?.let { domain ->
+    ConfirmDialog(
+      title = "Delete ${domain.name}?",
+      message = "Traffic to this domain will stop reaching your app.",
+      onConfirm = { onDelete(domain.id) },
+      onDismiss = { deleteTarget = null },
+    )
   }
 
   if (showCreate) {

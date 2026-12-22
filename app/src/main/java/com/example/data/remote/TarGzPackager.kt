@@ -8,9 +8,10 @@ object TarGzPackager {
     val gzOut = ByteArrayOutputStream()
     GZIPOutputStream(gzOut).use { gz ->
       for ((rawName, content) in files) {
-        val name = rawName.trimStart('/').take(100)
+        val name = rawName.trimStart('/').toByteArray(Charsets.UTF_8)
+        require(name.size <= 100) { "Archive entry name is longer than 100 bytes: $rawName" }
         val header = ByteArray(512)
-        name.toByteArray(Charsets.UTF_8).copyInto(header, destinationOffset = 0, endIndex = minOf(name.length, 100))
+        name.copyInto(header)
         writeOctal(header, 100, 8, 0b110_100_100L)
         writeOctal(header, 108, 8, 0L)
         writeOctal(header, 116, 8, 0L)

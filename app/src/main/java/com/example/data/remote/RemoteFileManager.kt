@@ -1,6 +1,9 @@
 package com.example.data.remote
 
 import android.util.Base64
+import java.util.UUID
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
 data class RemoteFileEntry(
   val name: String,
@@ -10,7 +13,6 @@ data class RemoteFileEntry(
   val permissions: String,
   val sizeBytes: Long,
   val modified: String,
-  val owner: String = "",
   val symlinkTarget: String = "",
 )
 
@@ -54,10 +56,7 @@ object RemoteFileManager {
     val quoted = shellQuote(target)
     val cmd =
       "ls -la --time-style=long-iso $quoted 2>/dev/null || ls -la $quoted"
-    val res = KoyebExecClient.execOnce(token, instanceId, listOf("/bin/sh", "-c", cmd))
-    if (res.errorMessage != null) {
-      return Result.failure(IllegalStateException(res.errorMessage))
-    }
+    val res = shell(token, instanceId, cmd).getOrElse { return Result.failure(it) }
     if (res.exitCode != 0 && res.stdoutText.isBlank()) {
       return Result.failure(
         IllegalStateException(res.stderrText.ifBlank { "Unable to list $target (exit ${res.exitCode})" })
@@ -79,7 +78,6 @@ object RemoteFileManager {
       if (line.isEmpty() || line.startsWith("total ")) continue
       val match = longIsoRegex.matchEntire(line) ?: bsdRegex.matchEntire(line) ?: continue
       val perms = match.groupValues[1]
-      val owner = match.groupValues[2]
       val size = match.groupValues[4].toLongOrNull() ?: 0L
       val modified = match.groupValues[5].replace(Regex("\\s+"), " ")
       val rawName = match.groupValues[6]
@@ -104,7 +102,6 @@ object RemoteFileManager {
           permissions = perms,
           sizeBytes = size,
           modified = modified,
-          owner = owner,
           symlinkTarget = target,
         )
       )
@@ -127,8 +124,7 @@ object RemoteFileManager {
       "sz=\$(wc -c < $quoted 2>/dev/null || echo -1); " +
         "if [ \"\$sz\" -gt $maxBytes ]; then echo \"__TOO_LARGE__:\$sz\"; exit 2; fi; " +
         "base64 < $quoted"
-    val res = KoyebExecClient.execOnce(token, instanceId, listOf("/bin/sh", "-c", cmd), timeoutSeconds = 30)
-    if (res.errorMessage != null) return Result.failure(IllegalStateException(res.errorMessage))
+    val res = shell(token, instanceId, cmd, timeoutSeconds = 30).getOrElse { return Result.failure(it) }
     val out = res.stdoutText.trim()
     if (out.startsWith("__TOO_LARGE__:")) {
       val size = out.removePrefix("__TOO_LARGE__:").trim()
@@ -145,37 +141,30 @@ object RemoteFileManager {
     }
   }
 
+  /**
+   * Uploads into a temporary file first, so a failed or interrupted transfer leaves the target
+   * untouched. The final `cat` keeps the target's existing owner and permissions.
+   */
   suspend fun writeFileBytes(
     token: String,
     instanceId: String,
     path: String,
     bytes: ByteArray,
   ): Result<Unit> {
-    val target = normalizePath(path)
-    val quoted = shellQuote(target)
-    val initRes = KoyebExecClient.execOnce(token, instanceId, listOf("/bin/sh", "-c", ": > $quoted"))
-    if (initRes.errorMessage != null) return Result.failure(IllegalStateException(initRes.errorMessage))
-    if (initRes.exitCode != 0) {
-      return Result.failure(IllegalStateException(initRes.stderrText.ifBlank { "Unable to create $target" }))
-    }
-    if (bytes.isEmpty()) return Result.success(Unit)
-
-    var offset = 0
-    while (offset < bytes.size) {
-      val end = (offset + CHUNK_RAW_BYTES).coerceAtMost(bytes.size)
-      val chunk = bytes.copyOfRange(offset, end)
-      val b64 = Base64.encodeToString(chunk, Base64.NO_WRAP)
-      val cmd = "printf '%s' ${shellQuote(b64)} | base64 -d >> $quoted"
-      val res = KoyebExecClient.execOnce(token, instanceId, listOf("/bin/sh", "-c", cmd), timeoutSeconds = 30)
-      if (res.errorMessage != null) return Result.failure(IllegalStateException(res.errorMessage))
-      if (res.exitCode != 0) {
-        return Result.failure(
-          IllegalStateException(res.stderrText.ifBlank { "Write failed at byte $offset" })
-        )
+    val target = shellQuote(normalizePath(path))
+    val temp = shellQuote("/tmp/koyeb-upload-${UUID.randomUUID()}")
+    runSimple(token, instanceId, ": > $temp").onFailure { return Result.failure(it) }
+    try {
+      for (offset in bytes.indices step CHUNK_RAW_BYTES) {
+        val chunk = bytes.copyOfRange(offset, minOf(offset + CHUNK_RAW_BYTES, bytes.size))
+        val b64 = Base64.encodeToString(chunk, Base64.NO_WRAP)
+        runSimple(token, instanceId, "printf '%s' ${shellQuote(b64)} | base64 -d >> $temp", 30)
+          .onFailure { return Result.failure(it) }
       }
-      offset = end
+      return runSimple(token, instanceId, "cat $temp > $target", 30)
+    } finally {
+      withContext(NonCancellable) { shell(token, instanceId, "rm -f $temp") }
     }
-    return Result.success(Unit)
   }
 
   suspend fun createDirectory(token: String, instanceId: String, path: String): Result<Unit> =
@@ -209,20 +198,30 @@ object RemoteFileManager {
 
   suspend fun statPath(token: String, instanceId: String, path: String): Result<String> {
     val q = shellQuote(normalizePath(path))
-    val res = KoyebExecClient.execOnce(token, instanceId, listOf("/bin/sh", "-c", "stat $q 2>&1 || ls -ld $q"))
-    if (res.errorMessage != null) return Result.failure(IllegalStateException(res.errorMessage))
+    val res =
+      shell(token, instanceId, "stat $q 2>&1 || ls -ld $q").getOrElse { return Result.failure(it) }
     return Result.success(res.stdoutText.ifBlank { res.stderrText }.trim())
   }
 
-  private suspend fun runSimple(token: String, instanceId: String, cmd: String): Result<Unit> {
-    val res = KoyebExecClient.execOnce(token, instanceId, listOf("/bin/sh", "-c", cmd))
-    if (res.errorMessage != null) return Result.failure(IllegalStateException(res.errorMessage))
-    if (res.exitCode != 0) {
-      return Result.failure(
-        IllegalStateException(res.stderrText.ifBlank { "Operation failed (exit ${res.exitCode})" })
-      )
-    }
-    return Result.success(Unit)
+  private suspend fun shell(
+    token: String,
+    instanceId: String,
+    cmd: String,
+    timeoutSeconds: Long = 25L,
+  ): Result<ExecResult> {
+    val res = KoyebExecClient.execOnce(token, instanceId, listOf("/bin/sh", "-c", cmd), timeoutSeconds)
+    return res.errorMessage?.let { Result.failure(IllegalStateException(it)) } ?: Result.success(res)
+  }
+
+  private suspend fun runSimple(
+    token: String,
+    instanceId: String,
+    cmd: String,
+    timeoutSeconds: Long = 25L,
+  ): Result<Unit> {
+    val res = shell(token, instanceId, cmd, timeoutSeconds).getOrElse { return Result.failure(it) }
+    return if (res.exitCode == 0) Result.success(Unit)
+    else Result.failure(IllegalStateException(res.stderrText.ifBlank { "Operation failed (exit ${res.exitCode})" }))
   }
 
   fun formatFileSize(bytes: Long): String =

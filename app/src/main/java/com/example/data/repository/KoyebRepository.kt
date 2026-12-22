@@ -1,6 +1,6 @@
 package com.example.data.repository
 
-import kotlin.coroutines.cancellation.CancellationException
+import android.util.Log
 import com.example.data.local.AccountEntity
 import com.example.data.local.CommandHistoryEntity
 import com.example.data.local.KoyebDao
@@ -26,7 +26,10 @@ import com.example.data.remote.ServiceDto
 import com.example.data.remote.UpdateSecretRequest
 import com.example.data.remote.UpdateServiceRequest
 import com.example.data.security.TokenCipher
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -62,6 +65,9 @@ data class EnrichedService(
         else -> service.type.ifBlank { "WEB" }
       }
     }
+  /** A healthy instance if there is one, otherwise any instance. */
+  val preferredInstance: InstanceDto?
+    get() = instances.firstOrNull { it.status.equals("HEALTHY", true) } ?: instances.firstOrNull()
   val publicUrl: String?
     get() = primaryDomain.takeIf { it.isNotBlank() }?.let { "https://$it" }
 }
@@ -99,51 +105,37 @@ class KoyebRepository(
     }
 
   suspend fun verifyToken(rawToken: String): Result<OrganizationDto> =
-    withContext(Dispatchers.IO) {
+    executeCall {
       val clean = rawToken.trim()
-      if (clean.length < 10) {
-        return@withContext Result.failure(IllegalArgumentException("Please enter a valid Koyeb API token."))
-      }
+      require(clean.length >= 10) { "Please enter a valid Koyeb API token." }
       val auth = KoyebHttpClient.bearer(clean)
-      runCatching {
-        val resp = api.getOrganization(auth)
-        if (resp.isSuccessful) {
-          resp.body()?.organization ?: OrganizationDto(name = "Koyeb Organization")
-        } else {
-          val fallback = api.listApps(auth, limit = 1)
-          if (fallback.isSuccessful) {
-            OrganizationDto()
-          } else {
-            throw IllegalStateException(parseError(resp))
-          }
-        }
+      val resp = api.getOrganization(auth)
+      when {
+        resp.isSuccessful -> resp.body()?.organization ?: OrganizationDto(name = "Koyeb Organization")
+        // Some tokens cannot read the organization but can still manage apps.
+        api.listApps(auth, limit = 1).isSuccessful -> OrganizationDto()
+        else -> error(parseError(resp))
       }
     }
 
-  suspend fun addAccount(label: String, rawToken: String): Result<AccountEntity> =
-    withContext(Dispatchers.IO) {
-      val orgResult = verifyToken(rawToken)
-      val org = orgResult.getOrElse { return@withContext Result.failure(it) }
-      runCatching {
-        val cleanToken = rawToken.trim()
-        val encrypted = TokenCipher.encrypt(cleanToken)
-        val finalLabel = label.trim().ifEmpty { org.name.ifEmpty { "API Token" } }
-        val account =
-          AccountEntity(
-            label = finalLabel,
-            encryptedToken = encrypted,
-            tokenHint = TokenCipher.maskHint(cleanToken),
-            orgId = org.id,
-            orgName = org.name,
-            orgPlan = org.plan,
-            isActive = true,
-            lastVerifiedAt = System.currentTimeMillis(),
-          )
-        dao.clearActiveAccount()
-        val newId = dao.insertAccount(account)
-        account.copy(id = newId)
-      }
+  suspend fun addAccount(label: String, rawToken: String): Result<AccountEntity> {
+    val org = verifyToken(rawToken).getOrElse { return Result.failure(it) }
+    return executeCall {
+      val cleanToken = rawToken.trim()
+      val account =
+        AccountEntity(
+          label = label.trim().ifEmpty { org.name.ifEmpty { "API Token" } },
+          encryptedToken = TokenCipher.encrypt(cleanToken),
+          tokenHint = TokenCipher.maskHint(cleanToken),
+          orgId = org.id,
+          orgName = org.name,
+          orgPlan = org.plan,
+          isActive = true,
+          lastVerifiedAt = System.currentTimeMillis(),
+        )
+      account.copy(id = dao.insertActiveAccount(account))
     }
+  }
 
   suspend fun renameAccount(account: AccountEntity, newLabel: String) {
     val clean = newLabel.trim()
@@ -180,59 +172,42 @@ class KoyebRepository(
   }
 
   suspend fun loadDashboard(token: String): Result<AccountDashboardData> =
-    withContext(Dispatchers.IO) {
+    executeCall {
       val auth = KoyebHttpClient.bearer(token)
-      runCatching {
-        val appsResp = api.listApps(auth)
-        if (!appsResp.isSuccessful) throw IllegalStateException(parseError(appsResp))
-        val apps = appsResp.body()?.apps.orEmpty()
+      coroutineScope {
+        // Apps and services are required; the rest degrade to empty lists.
+        val appsCall = async { api.listApps(auth).bodyOrThrow().apps }
+        val servicesCall = async { api.listServices(auth).bodyOrThrow().services }
+        val deploymentsCall = async { optional("deployments") { api.listDeployments(auth, limit = 100).bodyOrThrow().deployments } }
+        val instancesCall = async { optional("instances") { api.listInstances(auth, limit = 100).bodyOrThrow().instances } }
+        val secretsCall = async { optional("secrets") { api.listSecrets(auth).bodyOrThrow().secrets } }
+        val domainsCall = async { optional("domains") { api.listDomains(auth).bodyOrThrow().domains } }
+        val regionsCall = async { optional("regions") { api.listRegions(auth).bodyOrThrow().regions } }
+        val typesCall = async { optional("instance types") { api.listInstanceTypes(auth).bodyOrThrow().instanceTypes } }
+
+        val apps = appsCall.await()
         val appById = apps.associateBy { it.id }
-
-        val servicesResp = api.listServices(auth)
-        if (!servicesResp.isSuccessful) throw IllegalStateException(parseError(servicesResp))
-        val rawServices = servicesResp.body()?.services.orEmpty()
-
-        val deployments =
-          runCatching { api.listDeployments(auth, limit = 100).body()?.deployments.orEmpty() }
-            .getOrDefault(emptyList())
+        val deployments = deploymentsCall.await()
         val deploymentById = deployments.associateBy { it.id }
-        val latestDeploymentByService = deployments.groupBy { it.serviceId }
-
-        val instances =
-          runCatching { api.listInstances(auth, limit = 100).body()?.instances.orEmpty() }
-            .getOrDefault(emptyList())
-        val instancesByService = instances.groupBy { it.serviceId }
-
-        val secrets =
-          runCatching { api.listSecrets(auth).body()?.secrets.orEmpty() }
-            .getOrDefault(emptyList())
-        val domains =
-          runCatching { api.listDomains(auth).body()?.domains.orEmpty() }
-            .getOrDefault(emptyList())
-        val regions =
-          runCatching { api.listRegions(auth).body()?.regions.orEmpty() }
-            .getOrDefault(emptyList())
-        val instanceTypes =
-          runCatching { api.listInstanceTypes(auth).body()?.instanceTypes.orEmpty() }
-            .getOrDefault(emptyList())
+        val deploymentsByService = deployments.groupBy { it.serviceId }
+        val instancesByService = instancesCall.await().groupBy { it.serviceId }
+        val domains = domainsCall.await()
 
         val enriched =
-          rawServices.map { svc ->
+          servicesCall.await().map { svc ->
             val app = appById[svc.appId]
-            val activeDep =
-              deploymentById[svc.activeDeploymentId]
-                ?: deploymentById[svc.latestDeploymentId]
-                ?: latestDeploymentByService[svc.id]?.firstOrNull()
-            val primaryDomain =
-              app?.domains?.firstOrNull { it.type == "AUTOASSIGNED" }?.name
-                ?: app?.domains?.firstOrNull()?.name
-                ?: domains.firstOrNull { it.appId == svc.appId }?.name
-                ?: ""
             EnrichedService(
               service = svc,
               appName = app?.name ?: "default",
-              primaryDomain = primaryDomain,
-              activeDeployment = activeDep,
+              primaryDomain =
+                app?.domains?.firstOrNull { it.type == "AUTOASSIGNED" }?.name
+                  ?: app?.domains?.firstOrNull()?.name
+                  ?: domains.firstOrNull { it.appId == svc.appId }?.name
+                  ?: "",
+              activeDeployment =
+                deploymentById[svc.activeDeploymentId]
+                  ?: deploymentById[svc.latestDeploymentId]
+                  ?: deploymentsByService[svc.id]?.firstOrNull(),
               instances = instancesByService[svc.id].orEmpty(),
             )
           }
@@ -240,166 +215,102 @@ class KoyebRepository(
         AccountDashboardData(
           apps = apps,
           services = enriched,
-          secrets = secrets,
+          secrets = secretsCall.await(),
           domains = domains,
-          regions = regions,
-          instanceTypes = instanceTypes,
+          regions = regionsCall.await(),
+          instanceTypes = typesCall.await(),
         )
       }
     }
 
   suspend fun fetchServiceDeployments(token: String, serviceId: String): Result<List<DeploymentDto>> =
-    executeCall { api.listDeployments(KoyebHttpClient.bearer(token), serviceId = serviceId, limit = 40).let { resp ->
-      if (!resp.isSuccessful) throw IllegalStateException(parseError(resp))
-      resp.body()?.deployments.orEmpty()
-    } }
+    executeCall {
+      api.listDeployments(KoyebHttpClient.bearer(token), serviceId = serviceId, limit = 40).bodyOrThrow().deployments
+    }
 
   suspend fun fetchServiceInstances(token: String, serviceId: String): Result<List<InstanceDto>> =
-    executeCall { api.listInstances(KoyebHttpClient.bearer(token), serviceId = serviceId, limit = 40).let { resp ->
-      if (!resp.isSuccessful) throw IllegalStateException(parseError(resp))
-      resp.body()?.instances.orEmpty()
-    } }
+    executeCall {
+      api.listInstances(KoyebHttpClient.bearer(token), serviceId = serviceId, limit = 40).bodyOrThrow().instances
+    }
 
   suspend fun fetchServiceUsage(token: String, serviceId: String, instanceType: String): Result<ServiceUsage> =
     executeCall {
       val auth = KoyebHttpClient.bearer(token)
-      val cpu = api.getMetrics(auth, serviceId, "CPU_TOTAL_PERCENT").body()?.metrics.orEmpty()
-        .sumOf { it.samples.lastOrNull()?.value ?: 0.0 }
-      val mem = api.getMetrics(auth, serviceId, "MEM_RSS").body()?.metrics.orEmpty()
-        .sumOf { it.samples.lastOrNull()?.value ?: 0.0 } / 1048576.0
-      val limit =
-        runCatching {
-          api.listInstanceTypes(auth).body()?.instanceTypes.orEmpty()
-            .firstOrNull { it.id == instanceType || it.type == instanceType }?.memory
-        }.getOrNull()?.let { m ->
-          m.takeWhile { it.isDigit() || it == '.' }.toDoubleOrNull()?.let { n -> if (m.contains("G", true)) n * 1024 else n }
+      suspend fun latest(metric: String): Double =
+        api.getMetrics(auth, serviceId, metric).bodyOrThrow().metrics
+          .sumOf { it.samples.lastOrNull()?.value ?: 0.0 }
+      val memory =
+        optional("instance types") { api.listInstanceTypes(auth).bodyOrThrow().instanceTypes }
+          .firstOrNull { it.id == instanceType || it.type == instanceType }
+          ?.memory
+      val limitMb =
+        memory?.let { m ->
+          m.takeWhile { it.isDigit() || it == '.' }.toDoubleOrNull()?.let { if (m.contains("G", true)) it * 1024 else it }
         }
-      ServiceUsage(cpu, mem, limit)
+      ServiceUsage(latest("CPU_TOTAL_PERCENT"), latest("MEM_RSS") / 1048576.0, limitMb)
     }
 
-  suspend fun redeployService(token: String, serviceId: String, useCache: Boolean = true): Result<DeploymentDto?> =
-    executeCall {
-      val resp = api.redeployService(KoyebHttpClient.bearer(token), serviceId, RedeployServiceRequest(useCache = useCache))
-      if (!resp.isSuccessful) throw IllegalStateException(parseError(resp))
-      resp.body()?.deployment
-    }
+  suspend fun redeployService(token: String, serviceId: String, useCache: Boolean = true): Result<Unit> =
+    command { api.redeployService(KoyebHttpClient.bearer(token), serviceId, RedeployServiceRequest(useCache = useCache)) }
 
   suspend fun pauseService(token: String, serviceId: String): Result<Unit> =
-    executeCall {
-      val resp = api.pauseService(KoyebHttpClient.bearer(token), serviceId)
-      if (!resp.isSuccessful) throw IllegalStateException(parseError(resp))
-    }
+    command { api.pauseService(KoyebHttpClient.bearer(token), serviceId) }
 
   suspend fun resumeService(token: String, serviceId: String): Result<Unit> =
-    executeCall {
-      val resp = api.resumeService(KoyebHttpClient.bearer(token), serviceId)
-      if (!resp.isSuccessful) throw IllegalStateException(parseError(resp))
-    }
+    command { api.resumeService(KoyebHttpClient.bearer(token), serviceId) }
 
   suspend fun deleteService(token: String, serviceId: String): Result<Unit> =
-    executeCall {
-      val resp = api.deleteService(KoyebHttpClient.bearer(token), serviceId)
-      if (!resp.isSuccessful) throw IllegalStateException(parseError(resp))
-    }
+    command { api.deleteService(KoyebHttpClient.bearer(token), serviceId) }
 
-  suspend fun updateServiceDefinition(
-    token: String,
-    serviceId: String,
-    definition: ServiceDefinitionDto,
-  ): Result<ServiceDto?> =
-    executeCall {
-      val resp = api.updateService(KoyebHttpClient.bearer(token), serviceId, UpdateServiceRequest(definition))
-      if (!resp.isSuccessful) throw IllegalStateException(parseError(resp))
-      resp.body()?.service
-    }
+  suspend fun updateServiceDefinition(token: String, serviceId: String, definition: ServiceDefinitionDto): Result<Unit> =
+    command { api.updateService(KoyebHttpClient.bearer(token), serviceId, UpdateServiceRequest(definition)) }
 
   suspend fun cancelDeployment(token: String, deploymentId: String): Result<Unit> =
-    executeCall {
-      val resp = api.cancelDeployment(KoyebHttpClient.bearer(token), deploymentId)
-      if (!resp.isSuccessful) throw IllegalStateException(parseError(resp))
-    }
+    command { api.cancelDeployment(KoyebHttpClient.bearer(token), deploymentId) }
 
   suspend fun createApp(token: String, name: String): Result<AppDto> =
     executeCall {
-      val resp = api.createApp(KoyebHttpClient.bearer(token), CreateAppRequest(name.trim()))
-      if (!resp.isSuccessful) throw IllegalStateException(parseError(resp))
-      resp.body()?.app ?: error("Koyeb returned an empty app response")
+      api.createApp(KoyebHttpClient.bearer(token), CreateAppRequest(name.trim())).bodyOrThrow().app
+        ?: error("Koyeb returned an empty app response")
     }
 
   suspend fun deleteApp(token: String, appId: String): Result<Unit> =
-    executeCall {
-      val resp = api.deleteApp(KoyebHttpClient.bearer(token), appId)
-      if (!resp.isSuccessful) throw IllegalStateException(parseError(resp))
-    }
+    command { api.deleteApp(KoyebHttpClient.bearer(token), appId) }
 
-  suspend fun createService(
-    token: String,
-    appId: String,
-    definition: ServiceDefinitionDto,
-  ): Result<ServiceDto> =
+  suspend fun createService(token: String, appId: String, definition: ServiceDefinitionDto): Result<ServiceDto> =
     executeCall {
-      val resp = api.createService(KoyebHttpClient.bearer(token), CreateServiceRequest(appId, definition))
-      if (!resp.isSuccessful) throw IllegalStateException(parseError(resp))
-      resp.body()?.service ?: error("Koyeb returned an empty service response")
+      api.createService(KoyebHttpClient.bearer(token), CreateServiceRequest(appId, definition)).bodyOrThrow().service
+        ?: error("Koyeb returned an empty service response")
     }
 
   suspend fun uploadArchiveAndGetId(token: String, tarGzBytes: ByteArray): Result<String> =
-    withContext(Dispatchers.IO) {
-      val auth = KoyebHttpClient.bearer(token)
-      val createResp =
-        runCatching { api.createArchive(auth, CreateArchiveRequest(size = tarGzBytes.size.toLong())) }
-          .getOrElse { return@withContext Result.failure(it) }
-      if (!createResp.isSuccessful) {
-        return@withContext Result.failure(IllegalStateException(parseError(createResp)))
-      }
-      val archive = createResp.body()?.archive
-        ?: return@withContext Result.failure(IllegalStateException("Missing archive metadata from Koyeb"))
-      if (archive.uploadUrl.isBlank()) {
-        return@withContext Result.failure(IllegalStateException("Missing upload URL from Koyeb"))
-      }
-      val uploadResult = KoyebHttpClient.uploadArchiveBytes(archive.uploadUrl, tarGzBytes)
-      uploadResult.map { archive.id }
+    executeCall {
+      val request = CreateArchiveRequest(size = tarGzBytes.size.toLong())
+      val archive =
+        api.createArchive(KoyebHttpClient.bearer(token), request).bodyOrThrow().archive
+          ?: error("Missing archive metadata from Koyeb")
+      check(archive.uploadUrl.isNotBlank()) { "Missing upload URL from Koyeb" }
+      KoyebHttpClient.uploadArchiveBytes(archive.uploadUrl, tarGzBytes).getOrThrow()
+      archive.id
     }
 
-  suspend fun createSecret(token: String, name: String, value: String): Result<SecretDto?> =
-    executeCall {
-      val resp = api.createSecret(KoyebHttpClient.bearer(token), CreateSecretRequest(name.trim(), value))
-      if (!resp.isSuccessful) throw IllegalStateException(parseError(resp))
-      resp.body()?.secret
-    }
+  suspend fun createSecret(token: String, name: String, value: String): Result<Unit> =
+    command { api.createSecret(KoyebHttpClient.bearer(token), CreateSecretRequest(name.trim(), value)) }
 
-  suspend fun updateSecret(token: String, id: String, value: String): Result<SecretDto?> =
-    executeCall {
-      val resp = api.updateSecret(KoyebHttpClient.bearer(token), id, UpdateSecretRequest(value = value))
-      if (!resp.isSuccessful) throw IllegalStateException(parseError(resp))
-      resp.body()?.secret
-    }
+  suspend fun updateSecret(token: String, id: String, value: String): Result<Unit> =
+    command { api.updateSecret(KoyebHttpClient.bearer(token), id, UpdateSecretRequest(value = value)) }
 
   suspend fun deleteSecret(token: String, id: String): Result<Unit> =
-    executeCall {
-      val resp = api.deleteSecret(KoyebHttpClient.bearer(token), id)
-      if (!resp.isSuccessful) throw IllegalStateException(parseError(resp))
-    }
+    command { api.deleteSecret(KoyebHttpClient.bearer(token), id) }
 
-  suspend fun createDomain(token: String, name: String, appId: String): Result<DomainDto?> =
-    executeCall {
-      val resp = api.createDomain(KoyebHttpClient.bearer(token), CreateDomainRequest(name.trim(), appId))
-      if (!resp.isSuccessful) throw IllegalStateException(parseError(resp))
-      resp.body()?.domain
-    }
+  suspend fun createDomain(token: String, name: String, appId: String): Result<Unit> =
+    command { api.createDomain(KoyebHttpClient.bearer(token), CreateDomainRequest(name.trim(), appId)) }
 
-  suspend fun refreshDomain(token: String, domainId: String): Result<DomainDto?> =
-    executeCall {
-      val resp = api.refreshDomain(KoyebHttpClient.bearer(token), domainId)
-      if (!resp.isSuccessful) throw IllegalStateException(parseError(resp))
-      resp.body()?.domain
-    }
+  suspend fun refreshDomain(token: String, domainId: String): Result<Unit> =
+    command { api.refreshDomain(KoyebHttpClient.bearer(token), domainId) }
 
   suspend fun deleteDomain(token: String, domainId: String): Result<Unit> =
-    executeCall {
-      val resp = api.deleteDomain(KoyebHttpClient.bearer(token), domainId)
-      if (!resp.isSuccessful) throw IllegalStateException(parseError(resp))
-    }
+    command { api.deleteDomain(KoyebHttpClient.bearer(token), domainId) }
 
   suspend fun queryHistoricalLogs(
     token: String,
@@ -409,16 +320,15 @@ class KoyebRepository(
     limit: Int = 200,
   ): Result<List<LogLine>> =
     executeCall {
-      val resp =
+      val logs =
         api.queryLogs(
           auth = KoyebHttpClient.bearer(token),
           serviceId = if (deploymentId.isNullOrBlank()) serviceId else null,
           deploymentId = deploymentId,
           type = type,
           limit = limit,
-        )
-      if (!resp.isSuccessful) throw IllegalStateException(parseError(resp))
-      resp.body()?.data.orEmpty().reversed().mapIndexed { idx, dto ->
+        ).bodyOrThrow().data
+      logs.reversed().mapIndexed { idx, dto ->
         LogLine(
           id = "hist-$idx-${dto.createdAt}-${dto.msg.hashCode()}",
           message = dto.msg,
@@ -430,10 +340,36 @@ class KoyebRepository(
       }
     }
 
+  /** Runs a request on IO and wraps failures, without swallowing coroutine cancellation. */
   private suspend fun <T> executeCall(block: suspend () -> T): Result<T> =
     withContext(Dispatchers.IO) {
-      runCatching { block() }.onFailure { if (it is CancellationException) throw it }
+      runCatching { block() }
+        .onFailure {
+          if (it is CancellationException) throw it
+          Log.w(TAG, "Koyeb request failed: ${it.message}")
+        }
     }
+
+  private suspend fun command(request: suspend () -> Response<*>): Result<Unit> =
+    executeCall {
+      val resp = request()
+      if (!resp.isSuccessful) error(parseError(resp))
+    }
+
+  private suspend fun <T> optional(what: String, block: suspend () -> List<T>): List<T> =
+    try {
+      block()
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      Log.w(TAG, "Could not load $what: ${e.message}")
+      emptyList()
+    }
+
+  private fun <T> Response<T>.bodyOrThrow(): T {
+    if (!isSuccessful) error(parseError(this))
+    return body() ?: error("Koyeb returned an empty response")
+  }
 
   private fun parseError(response: Response<*>): String {
     val raw = runCatching { response.errorBody()?.string() }.getOrNull().orEmpty()
@@ -454,5 +390,9 @@ class KoyebRepository(
       response.code() == 429 -> "Rate limit reached — please wait a moment (HTTP 429)"
       else -> "Request failed (HTTP ${response.code()})"
     }
+  }
+
+  private companion object {
+    const val TAG = "KoyebRepository"
   }
 }

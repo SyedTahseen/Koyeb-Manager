@@ -1,6 +1,8 @@
 package com.example
 
+import com.example.data.remote.KoyebHttpClient
 import com.example.data.remote.RemoteFileManager
+import com.example.data.remote.ServiceDefinitionDto
 import com.example.data.remote.TarGzPackager
 import com.example.data.security.TokenCipher
 import org.junit.Assert.assertEquals
@@ -70,6 +72,22 @@ class KoyebCoreTest {
     assertTrue(archive.size > 32)
     assertEquals(0x1F.toByte(), archive[0])
     assertEquals(0x8B.toByte(), archive[1])
+  }
+
+  @Test(expected = IllegalArgumentException::class)
+  fun tarGzPackagerRejectsNamesOverHundredBytes() {
+    TarGzPackager.packSingleFiles(mapOf("é".repeat(51) to ByteArray(0)))
+  }
+
+  @Test
+  fun serviceDefinitionKeepsSettingsTheAppDoesNotEdit() {
+    val adapter = KoyebHttpClient.moshi.adapter(ServiceDefinitionDto::class.java)
+    val json =
+      """{"name":"api","health_checks":[{"http":{"port":8000}}],"scalings":[{"min":1,"max":2,"targets":[{"requests_per_second":{"value":5}}]}]}"""
+    val output = adapter.toJson(adapter.fromJson(json)!!.copy(name = "renamed"))
+    assertTrue(output.contains(""""health_checks":[{"http":{"port":8000}}]"""))
+    assertTrue(output.contains(""""targets":[{"requests_per_second":{"value":5}}]"""))
+    assertFalse(output.contains("volumes"))
   }
 
   @Test

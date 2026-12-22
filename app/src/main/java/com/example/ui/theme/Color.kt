@@ -10,22 +10,20 @@ val ObsidianOutline = Color(0xFF27272A)
 val ObsidianOutlineSubtle = Color(0xFF1D1D20)
 
 val MintEmerald = Color(0xFF3FCF8E)
-val MintEmeraldDim = Color(0xFF0F2A20)
 
 val SkyCyan = Color(0xFF60A5FA)
 val SkyCyanDim = Color(0xFF14233A)
 
 val AmberWarn = Color(0xFFF5A524)
-val AmberWarnDim = Color(0xFF2B2108)
 val CoralError = Color(0xFFF87171)
 val CoralErrorDim = Color(0xFF2D1416)
 
 val SlateTextPrimary = Color(0xFFEDEDEF)
 val SlateTextSecondary = Color(0xFFA1A1AA)
 
-val VioletPrimary = Color(0xFFEDEDEF)
-val OnVioletPrimary = Color(0xFF0A0A0B)
-val VioletPrimaryDim = Color(0xFF26262B)
+val AccentLight = Color(0xFFEDEDEF)
+val OnAccentLight = Color(0xFF0A0A0B)
+val AccentLightDim = Color(0xFF26262B)
 
 val PaperBg = Color(0xFFFAFAFA)
 val PaperSurface = Color(0xFFFFFFFF)
@@ -34,7 +32,6 @@ val PaperSurfaceHigh = Color(0xFFE9E9EC)
 val PaperOutline = Color(0xFFE4E4E7)
 
 val DeepEmerald = Color(0xFF16A34A)
-val DeepEmeraldContainer = Color(0xFFDCFCE7)
 
 val DeepSky = Color(0xFF2563EB)
 val DeepSkyContainer = Color(0xFFDBEAFE)

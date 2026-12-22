@@ -3,11 +3,12 @@ package com.example.data.remote
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flowOn
-import okhttp3.Call
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
 import org.json.JSONObject
@@ -58,12 +59,10 @@ object KoyebLogsClient {
           .header("Accept", "application/json, text/event-stream")
           .build()
 
-      var activeCall: Call? = null
+      val call = KoyebHttpClient.streamingOkHttpClient.newCall(request)
       val thread =
         Thread {
           try {
-            val call = KoyebHttpClient.streamingOkHttpClient.newCall(request)
-            activeCall = call
             call.execute().use { response ->
               if (!response.isSuccessful) {
                 trySend(LogStreamState.Error("Log stream error (HTTP ${response.code})"))
@@ -103,9 +102,9 @@ object KoyebLogsClient {
 
       awaitClose {
         thread.interrupt()
-        activeCall?.cancel()
+        call.cancel()
       }
-    }.flowOn(Dispatchers.IO)
+    }.buffer(Channel.UNLIMITED).flowOn(Dispatchers.IO)
 
   private fun parseLogLine(payload: String, seq: Long): LogLine? {
     if (!payload.startsWith("{")) {

@@ -9,7 +9,6 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 
 val InterFontFamily = FontFamily(Font(R.font.inter, FontWeight.Normal))
-val SpaceGroteskFontFamily = InterFontFamily
 val JetBrainsMonoFontFamily = FontFamily(Font(R.font.jetbrains_mono, FontWeight.Normal))
 
 val KoyebTypography =
@@ -32,7 +31,7 @@ val KoyebTypography =
       ),
     headlineSmall =
       TextStyle(
-        fontFamily = SpaceGroteskFontFamily,
+        fontFamily = InterFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 20.sp,
         lineHeight = 26.sp,
@@ -40,7 +39,7 @@ val KoyebTypography =
       ),
     titleLarge =
       TextStyle(
-        fontFamily = SpaceGroteskFontFamily,
+        fontFamily = InterFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 17.sp,
         lineHeight = 24.sp,

@@ -70,7 +70,7 @@ import com.example.ui.ConsoleUiState
 import com.example.ui.TerminalEntry
 import com.example.ui.components.MonoBadge
 import com.example.ui.components.copyToClipboard
-import com.example.ui.components.formatShortId
+import com.example.ui.components.instanceTargets
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.KoyebThemeExtras
 import com.example.ui.theme.TerminalAmber
@@ -95,21 +95,15 @@ fun ConsoleScreen(
   onSendCommand: (String?) -> Unit,
   onSendInterrupt: () -> Unit,
   onClear: () -> Unit,
-  onFontSizeChange: (Int) -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val context = LocalContext.current
   val listState = rememberLazyListState()
   var targetMenuOpen by remember { mutableStateOf(false) }
 
-  val targets =
-    remember(services) {
-      services.flatMap { svc ->
-        svc.instances.map { inst -> Triple(svc, inst, "${svc.service.name} · ${formatShortId(inst.id)} (${inst.region.uppercase()})") }
-      }
-    }
+  val targets = remember(services) { instanceTargets(services) }
   val activeLabel =
-    targets.firstOrNull { it.second.id == state.selectedInstanceId }?.third
+    targets.firstOrNull { it.instance.id == state.selectedInstanceId }?.label
       ?: "Select running instance"
 
   LaunchedEffect(state.lines.size) {
@@ -162,11 +156,12 @@ fun ConsoleScreen(
           }
         }
         DropdownMenu(expanded = targetMenuOpen, onDismissRequest = { targetMenuOpen = false }) {
-          targets.forEach { (svc, inst, label) ->
+          targets.forEach { target ->
+            val (svc, inst) = target
             DropdownMenuItem(
               text = {
                 Column {
-                  Text(label, fontFamily = JetBrainsMonoFontFamily, fontSize = 12.sp)
+                  Text(target.label, fontFamily = JetBrainsMonoFontFamily, fontSize = 12.sp)
                   Text("${svc.appName} • ${inst.status}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
               },

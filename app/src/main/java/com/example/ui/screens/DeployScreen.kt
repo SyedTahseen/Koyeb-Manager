@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -45,6 +46,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,19 +54,21 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.data.remote.EnvVarDto
-import com.example.ui.components.EnvVarEditor
 import com.example.data.remote.RemoteFileManager
 import com.example.ui.MainUiState
 import com.example.ui.components.ConsoleCard
+import com.example.ui.components.EnvVarEditor
 import com.example.ui.components.MonoBadge
 import com.example.ui.components.SectionHeader
 import com.example.ui.theme.KoyebThemeExtras
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DeployScreen(
   state: MainUiState,
-  defaultRegion: String,
   onDeploy: (
     existingAppId: String?,
     newAppName: String?,
@@ -114,20 +118,29 @@ fun DeployScreen(
   var archiveFileName by remember { mutableStateOf<String?>(null) }
   var starterTemplate by remember { mutableStateOf("node-hello") }
 
+  val scope = rememberCoroutineScope()
   val archivePicker =
     rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
       if (uri != null) {
-        runCatching {
-          val name =
-            context.contentResolver.query(uri, null, null, null, null)?.use { c ->
-              val idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-              if (c.moveToFirst() && idx >= 0) c.getString(idx) else null
-            } ?: "archive.tar.gz"
-          val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-          if (bytes != null) {
-            archiveBytes = bytes
-            archiveFileName = name
+        scope.launch {
+          runCatching {
+            withContext(Dispatchers.IO) {
+              val name =
+                context.contentResolver.query(uri, null, null, null, null)?.use { c ->
+                  val idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                  if (c.moveToFirst() && idx >= 0) c.getString(idx) else null
+                } ?: "archive.tar.gz"
+              val bytes =
+                context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                  ?: error("Unable to open archive")
+              name to bytes
+            }
           }
+            .onSuccess { (name, bytes) ->
+              archiveFileName = name
+              archiveBytes = bytes
+            }
+            .onFailure { Toast.makeText(context, "Could not read archive", Toast.LENGTH_SHORT).show() }
         }
       }
     }
@@ -145,7 +158,7 @@ fun DeployScreen(
         )
       }
     }
-  val selectedRegions = remember { mutableStateListOf(defaultRegion.ifBlank { "fra" }) }
+  val selectedRegions = remember { mutableStateListOf("fra") }
 
   val availableInstanceTypes =
     remember(state.instanceTypes) {
@@ -447,12 +460,12 @@ fun DeployScreen(
             )
             Text("Protocol", style = MaterialTheme.typography.labelLarge)
             val protocols = listOf("http" to "HTTP", "http2" to "HTTP/2", "tcp" to "TCP")
-            androidx.compose.material3.SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
               protocols.forEachIndexed { idx, (value, label) ->
                 SegmentedButton(
                   selected = protocol == value,
                   onClick = { protocol = value },
-                  shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(idx, protocols.size),
+                  shape = SegmentedButtonDefaults.itemShape(idx, protocols.size),
                 ) { Text(label, maxLines = 1) }
               }
             }

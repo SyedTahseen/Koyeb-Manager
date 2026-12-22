@@ -1,27 +1,21 @@
 package com.example.ui.screens
 
-import com.example.ui.components.UsageRow
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.padding
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -38,6 +32,7 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -50,6 +45,8 @@ import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -59,6 +56,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
@@ -74,24 +74,29 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.remote.EnvVarDto
-import com.example.ui.components.EnvVarEditor
 import com.example.data.remote.InstanceTypeScopeDto
 import com.example.data.remote.ScalingDto
 import com.example.data.remote.SecretDto
 import com.example.data.remote.ServiceDefinitionDto
 import com.example.ui.LogsUiState
 import com.example.ui.ServiceDetailState
+import com.example.ui.components.ConfirmDialog
 import com.example.ui.components.ConsoleCard
+import com.example.ui.components.EnvVarEditor
 import com.example.ui.components.MonoBadge
 import com.example.ui.components.StatusPill
+import com.example.ui.components.UsageRow
 import com.example.ui.components.copyToClipboard
 import com.example.ui.components.formatRelativeTime
 import com.example.ui.components.formatShortId
@@ -110,6 +115,7 @@ fun ServiceDetailScreen(
   detail: ServiceDetailState,
   logsState: LogsUiState,
   secrets: List<SecretDto>,
+  snackbarHostState: SnackbarHostState,
   onBack: () -> Unit,
   onRefresh: () -> Unit,
   onRedeploy: (Boolean) -> Unit,
@@ -145,6 +151,7 @@ fun ServiceDetailScreen(
   DisposableEffect(Unit) { onDispose { onStopLogs() } }
 
   Scaffold(
+    snackbarHost = { SnackbarHost(snackbarHostState) },
     topBar = {
       TopAppBar(
         colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
@@ -243,7 +250,7 @@ fun ServiceDetailScreen(
         }
       }
 
-      androidx.compose.material3.ScrollableTabRow(
+      ScrollableTabRow(
         selectedTabIndex = selectedTab,
         containerColor = MaterialTheme.colorScheme.background,
         edgePadding = 8.dp,
@@ -287,20 +294,11 @@ fun ServiceDetailScreen(
   }
 
   if (showDeleteConfirm) {
-    AlertDialog(
-      onDismissRequest = { showDeleteConfirm = false },
-      title = { Text("Delete ${svc.service.name}?") },
-      text = { Text("This action cannot be undone and stops all running instances.") },
-      confirmButton = {
-        Button(
-          onClick = {
-            showDeleteConfirm = false
-            onDelete()
-          },
-          colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-        ) { Text("Delete") }
-      },
-      dismissButton = { TextButton(onClick = { showDeleteConfirm = false }) { Text("Cancel") } },
+    ConfirmDialog(
+      title = "Delete ${svc.service.name}?",
+      message = "This action cannot be undone and stops all running instances.",
+      onConfirm = onDelete,
+      onDismiss = { showDeleteConfirm = false },
     )
   }
 
@@ -643,12 +641,14 @@ private fun LogsSubTab(
   val exportLauncher =
     rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
       if (uri != null) {
-        runCatching {
-          context.contentResolver.openOutputStream(uri)?.use { out ->
+        val result =
+          runCatching {
             val dump = filteredLines.joinToString("\n") { "[${it.timestamp}] ${it.message}" }
-            out.write(dump.toByteArray(Charsets.UTF_8))
+            context.contentResolver.openOutputStream(uri)?.use { it.write(dump.toByteArray(Charsets.UTF_8)) }
+              ?: error("Unable to open destination file")
           }
-        }
+        val message = if (result.isSuccess) "Logs exported" else "Export failed"
+        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
       }
     }
 
@@ -801,8 +801,12 @@ private fun ScaleConfigDialog(
         val regionList = regions.split(",").map { it.trim().lowercase() }.filter { it.isNotEmpty() }.ifEmpty { listOf("fra") }
         onSave(
           definition.copy(
-            scalings = listOf(ScalingDto(min = minVal, max = maxVal)),
-            instanceTypes = listOf(InstanceTypeScopeDto(type = instanceType.trim().ifEmpty { "nano" })),
+            scalings = listOf(initialScaling.copy(min = minVal, max = maxVal)),
+            instanceTypes =
+              listOf(
+                (definition.instanceTypes.firstOrNull() ?: InstanceTypeScopeDto())
+                  .copy(type = instanceType.trim().ifEmpty { "nano" })
+              ),
             regions = regionList,
           )
         )

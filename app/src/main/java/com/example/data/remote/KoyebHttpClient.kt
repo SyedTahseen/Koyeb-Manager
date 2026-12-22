@@ -16,7 +16,7 @@ object KoyebHttpClient {
   const val BASE_URL = "https://app.koyeb.com/"
   const val WS_EXEC_URL = "wss://app.koyeb.com/v1/streams/instances/exec"
 
-  val moshi: Moshi = Moshi.Builder().build()
+  val moshi: Moshi = Moshi.Builder().add(RawJsonAdapter).build()
 
   val okHttpClient: OkHttpClient =
     OkHttpClient.Builder()

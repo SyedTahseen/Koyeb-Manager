@@ -1,15 +1,8 @@
 package com.example
 
-import androidx.activity.compose.BackHandler
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.background
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
@@ -17,18 +10,23 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.CloudQueue
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.ManageAccounts
@@ -41,11 +39,13 @@ import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
@@ -173,6 +173,7 @@ private fun KoyebApp(
       detail = detail,
       logsState = logsState,
       secrets = uiState.secrets,
+      snackbarHostState = snackbarHostState,
       onBack = vm::closeServiceDetail,
       onRefresh = { vm.refreshServiceDetail(detail.service.service.id) },
       onRedeploy = { useCache -> vm.redeployService(detail.service.service.id, useCache) },
@@ -258,7 +259,6 @@ private fun KoyebApp(
             )
             AccountSwitcherChip(
               label = uiState.activeAccount?.label ?: "Koyeb",
-              plan = "",
               onClick = { vm.showAccountSwitcher(true) },
               modifier = Modifier.testTag("top_account_switcher"),
             )
@@ -293,7 +293,6 @@ private fun KoyebApp(
             RootTab.DEPLOY ->
               DeployScreen(
                 state = uiState,
-                defaultRegion = prefs.defaultRegion,
                 onDeploy = vm::deployNewService,
               )
             RootTab.CONSOLE ->
@@ -309,7 +308,6 @@ private fun KoyebApp(
                 onSendCommand = vm::sendConsoleCommand,
                 onSendInterrupt = vm::sendInterrupt,
                 onClear = vm::clearConsole,
-                onFontSizeChange = vm::setTerminalFontSize,
               )
             RootTab.FILES ->
               FilesScreen(

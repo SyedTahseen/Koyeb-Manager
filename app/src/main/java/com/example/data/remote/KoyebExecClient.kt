@@ -6,10 +6,13 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import okhttp3.Request
 import okhttp3.Response
@@ -39,6 +42,7 @@ sealed interface TerminalEvent {
 }
 
 object KoyebExecClient {
+  private const val NORMAL_CLOSURE = 1000
 
   class ExecSession internal constructor(
     private val webSocket: WebSocket,
@@ -46,16 +50,14 @@ object KoyebExecClient {
     private val closedFlag: AtomicBoolean,
   ) {
     fun sendInput(text: String): Boolean {
-      if (closedFlag.get()) return false
       return sendRawBytes(text.toByteArray(Charsets.UTF_8))
     }
 
     fun sendInterrupt(): Boolean {
-      if (closedFlag.get()) return false
       return sendRawBytes(byteArrayOf(0x03))
     }
 
-    fun sendRawBytes(bytes: ByteArray): Boolean {
+    private fun sendRawBytes(bytes: ByteArray): Boolean {
       if (closedFlag.get()) return false
       val encoded = Base64.encodeToString(bytes, Base64.NO_WRAP)
       val payload =
@@ -83,7 +85,7 @@ object KoyebExecClient {
     val cleanToken = token.trim()
     return Request.Builder()
       .url(KoyebHttpClient.WS_EXEC_URL)
-      .header("Authorization", "Bearer $cleanToken")
+      .header("Authorization", KoyebHttpClient.bearer(cleanToken))
       .header("Sec-WebSocket-Protocol", "Bearer, $cleanToken")
       .build()
   }
@@ -129,12 +131,10 @@ object KoyebExecClient {
       val latch = CountDownLatch(1)
       var exitCode = 0
       var errorMessage: String? = null
-      var wsRef: WebSocket? = null
 
       val listener =
         object : WebSocketListener() {
           override fun onOpen(webSocket: WebSocket, response: Response) {
-            wsRef = webSocket
             webSocket.send(buildStartFrame(instanceId, command, tty = false))
           }
 
@@ -170,6 +170,10 @@ object KoyebExecClient {
             latch.countDown()
           }
 
+          override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+            webSocket.close(NORMAL_CLOSURE, null)
+          }
+
           override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
             if (code != 1000 && errorMessage == null && stdoutStream.size() == 0 && stderrStream.size() == 0) {
               errorMessage = reason.ifBlank { "Connection closed (code $code)" }
@@ -179,12 +183,15 @@ object KoyebExecClient {
         }
 
       val ws = KoyebHttpClient.streamingOkHttpClient.newWebSocket(buildRequest(token), listener)
-      wsRef = ws
-      val completed = latch.await(timeoutSeconds, TimeUnit.SECONDS)
-      if (!completed && errorMessage == null) {
-        errorMessage = "Command timed out after ${timeoutSeconds}s"
+      try {
+        val completed = runInterruptible { latch.await(timeoutSeconds, TimeUnit.SECONDS) }
+        if (!completed && errorMessage == null) {
+          errorMessage = "Command timed out after ${timeoutSeconds}s"
+        }
+      } finally {
+        // close() is a no-op once closed; cancel() covers a socket that never finished opening.
+        if (!ws.close(NORMAL_CLOSURE, "done") || latch.count > 0) ws.cancel()
       }
-      runCatching { wsRef?.close(1000, "done") }
 
       ExecResult(
         stdout = stdoutStream.toByteArray(),
@@ -244,6 +251,10 @@ object KoyebExecClient {
             close()
           }
 
+          override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+            webSocket.close(NORMAL_CLOSURE, null)
+          }
+
           override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
             trySend(TerminalEvent.Closed)
             closedFlag.set(true)
@@ -258,7 +269,7 @@ object KoyebExecClient {
           runCatching { ws.close(1000, "Session disposed") }
         }
       }
-    }.flowOn(Dispatchers.IO)
+    }.buffer(Channel.UNLIMITED).flowOn(Dispatchers.IO)
 
   private val ansiRegex = Regex("""\u001B\[[0-9;?]*[ -/]*[@-~]""")
 

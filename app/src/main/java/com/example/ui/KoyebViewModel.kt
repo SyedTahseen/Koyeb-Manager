@@ -38,9 +38,13 @@ import com.example.data.remote.TarGzPackager
 import com.example.data.remote.TerminalEvent
 import com.example.data.repository.EnrichedService
 import com.example.data.repository.KoyebRepository
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.withContext
+import com.example.data.repository.ServiceUsage
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
+import java.nio.ByteBuffer
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -53,7 +57,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.withContext
 
 enum class RootTab {
   SERVICES,
@@ -69,7 +73,7 @@ data class ServiceDetailState(
   val instances: List<InstanceDto> = emptyList(),
   val isLoading: Boolean = false,
   val actionInFlight: String? = null,
-  val usage: com.example.data.repository.ServiceUsage? = null,
+  val usage: ServiceUsage? = null,
 )
 
 data class LogsUiState(
@@ -119,6 +123,7 @@ data class OpenFileEditorState(
   val originalContent: String,
   val isSaving: Boolean = false,
   val isLoading: Boolean = false,
+  val loadFailed: Boolean = false,
   val error: String? = null,
 ) {
   val isDirty: Boolean get() = content != originalContent
@@ -168,6 +173,8 @@ data class MainUiState(
   val showAccountSwitcherSheet: Boolean = false,
 )
 
+private const val MAX_TRANSFER_BYTES = 2 * 1024 * 1024
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class KoyebViewModel(application: Application) : AndroidViewModel(application) {
   private val db = AppDatabase.getInstance(application)
@@ -203,6 +210,7 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
       .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
   private var currentToken: String? = null
+  private var directoryJob: Job? = null
   private var logJob: Job? = null
   private var consoleJob: Job? = null
   private var activeExecSession: KoyebExecClient.ExecSession? = null
@@ -222,25 +230,9 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
         }
         activeAccountIdFlow.value = active?.id ?: -1L
         if (active == null) {
-          currentToken = null
-          disconnectConsole()
-          stopLogStream()
-          _uiState.update {
-            it.copy(
-              apps = emptyList(),
-              services = emptyList(),
-              secrets = emptyList(),
-              domains = emptyList(),
-              serviceDetail = null,
-              dashboardError = null,
-            )
-          }
+          resetSession()
         } else if (accountChanged || currentToken == null) {
-          disconnectConsole()
-          stopLogStream()
-          _uiState.update { it.copy(serviceDetail = null) }
-          _filesState.value = FilesUiState()
-          _consoleState.value = ConsoleUiState()
+          resetSession()
           val tokenRes = repository.decryptToken(active)
           tokenRes
             .onSuccess { token ->
@@ -259,6 +251,29 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
     }
   }
 
+  private fun resetSession() {
+    currentToken = null
+    disconnectConsole()
+    stopLogStream()
+    directoryJob?.cancel()
+    _logsState.value = LogsUiState()
+    _consoleState.value = ConsoleUiState()
+    _filesState.value = FilesUiState()
+    _uiState.update {
+      it.copy(
+        apps = emptyList(),
+        services = emptyList(),
+        secrets = emptyList(),
+        domains = emptyList(),
+        regions = emptyList(),
+        instanceTypes = emptyList(),
+        serviceDetail = null,
+        dashboardError = null,
+        isRefreshing = false,
+      )
+    }
+  }
+
   fun selectTab(tab: RootTab) {
     _uiState.update { it.copy(currentTab = tab) }
   }
@@ -269,10 +284,6 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
 
   fun setTerminalFontSize(sp: Int) {
     viewModelScope.launch { prefsRepo.setTerminalFontSize(sp) }
-  }
-
-  fun setDefaultRegion(region: String) {
-    viewModelScope.launch { prefsRepo.setDefaultRegion(region) }
   }
 
   fun setShowHiddenFiles(show: Boolean) {
@@ -394,9 +405,7 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
     val firstWithInstance =
       services.firstOrNull { svc -> svc.instances.any { it.status.equals("HEALTHY", true) } }
         ?: services.firstOrNull { it.instances.isNotEmpty() }
-    val firstInstance =
-      firstWithInstance?.instances?.firstOrNull { it.status.equals("HEALTHY", true) }
-        ?: firstWithInstance?.instances?.firstOrNull()
+    val firstInstance = firstWithInstance?.preferredInstance
 
     if (_consoleState.value.selectedInstanceId == null && firstWithInstance != null && firstInstance != null) {
       _consoleState.update {
@@ -417,6 +426,8 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
   }
 
   fun openServiceDetail(service: EnrichedService) {
+    stopLogStream()
+    _logsState.value = LogsUiState()
     _uiState.update {
       it.copy(
         serviceDetail =
@@ -441,13 +452,16 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
       _uiState.update {
         it.copy(serviceDetail = it.serviceDetail?.copy(isLoading = true))
       }
-      val deps = repository.fetchServiceDeployments(token, serviceId).getOrDefault(emptyList())
-      val insts = repository.fetchServiceInstances(token, serviceId).getOrDefault(emptyList())
+      val depsResult = repository.fetchServiceDeployments(token, serviceId)
+      val instsResult = repository.fetchServiceInstances(token, serviceId)
+      (depsResult.exceptionOrNull() ?: instsResult.exceptionOrNull())?.let { emit("Refresh failed: ${it.message}") }
       val instanceType = _uiState.value.serviceDetail?.service?.instanceType.orEmpty()
       val usage = repository.fetchServiceUsage(token, serviceId, instanceType).getOrNull()
       _uiState.update { state ->
         val current = state.serviceDetail ?: return@update state
         if (current.service.service.id != serviceId) return@update state
+        val deps = depsResult.getOrNull() ?: current.deployments
+        val insts = instsResult.getOrNull() ?: current.instances
         val updatedSvc = current.service.copy(
           instances = insts,
           activeDeployment = deps.firstOrNull { it.id == current.service.service.activeDeploymentId }
@@ -461,100 +475,71 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
     }
   }
 
-  fun redeployService(serviceId: String, useCache: Boolean = true) {
-    val token = currentToken ?: return
-    viewModelScope.launch {
-      setDetailAction("Redeploying…")
-      repository
-        .redeployService(token, serviceId, useCache)
-        .onSuccess {
-          emit("Redeployment triggered")
-          refreshDashboard()
-          refreshServiceDetail(serviceId)
-        }
-        .onFailure { emit("Redeploy failed: ${it.message}") }
-      setDetailAction(null)
+  fun redeployService(serviceId: String, useCache: Boolean = true) =
+    runAction("Redeploy failed", "Redeploying…", action = { repository.redeployService(it, serviceId, useCache) }) {
+      emit("Redeployment triggered")
+      refreshAfterServiceChange(serviceId)
     }
+
+  fun pauseService(serviceId: String) =
+    runAction("Pause failed", "Pausing…", action = { repository.pauseService(it, serviceId) }) {
+      emit("Service paused")
+      refreshAfterServiceChange(serviceId)
+    }
+
+  fun resumeService(serviceId: String) =
+    runAction("Resume failed", "Resuming…", action = { repository.resumeService(it, serviceId) }) {
+      emit("Service resumed")
+      refreshAfterServiceChange(serviceId)
+    }
+
+  fun deleteService(serviceId: String, closeDetail: Boolean = true) =
+    runAction("Delete failed", "Deleting…", action = { repository.deleteService(it, serviceId) }) {
+      emit("Service deleted")
+      if (closeDetail) closeServiceDetail()
+      refreshDashboard()
+    }
+
+  fun updateServiceDefinition(serviceId: String, definition: ServiceDefinitionDto, onDone: (Boolean) -> Unit = {}) =
+    runAction(
+      "Update failed",
+      "Updating configuration…",
+      onFailure = { onDone(false) },
+      action = { repository.updateServiceDefinition(it, serviceId, definition) },
+    ) {
+      emit("Service updated — new deployment started")
+      refreshAfterServiceChange(serviceId)
+      onDone(true)
+    }
+
+  fun cancelDeployment(serviceId: String, deploymentId: String) =
+    runAction("Cancel failed", action = { repository.cancelDeployment(it, deploymentId) }) {
+      emit("Deployment cancelled")
+      refreshServiceDetail(serviceId)
+    }
+
+  private fun refreshAfterServiceChange(serviceId: String) {
+    refreshDashboard()
+    refreshServiceDetail(serviceId)
   }
 
-  fun pauseService(serviceId: String) {
+  private fun <T> runAction(
+    failureMessage: String,
+    busyLabel: String? = null,
+    onFailure: () -> Unit = {},
+    action: suspend (token: String) -> Result<T>,
+    onSuccess: (T) -> Unit,
+  ) {
     val token = currentToken ?: return
     viewModelScope.launch {
-      setDetailAction("Pausing…")
-      repository
-        .pauseService(token, serviceId)
-        .onSuccess {
-          emit("Service paused")
-          refreshDashboard()
-          refreshServiceDetail(serviceId)
-        }
-        .onFailure { emit("Pause failed: ${it.message}") }
-      setDetailAction(null)
-    }
-  }
-
-  fun resumeService(serviceId: String) {
-    val token = currentToken ?: return
-    viewModelScope.launch {
-      setDetailAction("Resuming…")
-      repository
-        .resumeService(token, serviceId)
-        .onSuccess {
-          emit("Service resumed")
-          refreshDashboard()
-          refreshServiceDetail(serviceId)
-        }
-        .onFailure { emit("Resume failed: ${it.message}") }
-      setDetailAction(null)
-    }
-  }
-
-  fun deleteService(serviceId: String, closeDetail: Boolean = true) {
-    val token = currentToken ?: return
-    viewModelScope.launch {
-      setDetailAction("Deleting…")
-      repository
-        .deleteService(token, serviceId)
-        .onSuccess {
-          emit("Service deleted")
-          if (closeDetail) closeServiceDetail()
-          refreshDashboard()
-        }
-        .onFailure { emit("Delete failed: ${it.message}") }
-      setDetailAction(null)
-    }
-  }
-
-  fun updateServiceDefinition(serviceId: String, definition: ServiceDefinitionDto, onDone: (Boolean) -> Unit = {}) {
-    val token = currentToken ?: return
-    viewModelScope.launch {
-      setDetailAction("Updating configuration…")
-      repository
-        .updateServiceDefinition(token, serviceId, definition)
-        .onSuccess {
-          emit("Service updated — new deployment started")
-          refreshDashboard()
-          refreshServiceDetail(serviceId)
-          onDone(true)
-        }
+      if (busyLabel != null) setDetailAction(busyLabel)
+      action(token)
+        .onSuccess(onSuccess)
         .onFailure {
-          emit("Update failed: ${it.message}")
-          onDone(false)
+          emit("$failureMessage: ${it.message}")
+          onFailure()
         }
-      setDetailAction(null)
-    }
-  }
-
-  fun cancelDeployment(serviceId: String, deploymentId: String) {
-    val token = currentToken ?: return
-    viewModelScope.launch {
-      repository
-        .cancelDeployment(token, deploymentId)
-        .onSuccess {
-          emit("Deployment cancelled")
-          refreshServiceDetail(serviceId)
-        }
-        .onFailure { emit("Cancel failed: ${it.message}") }
+      if (busyLabel != null) setDetailAction(null)
     }
   }
 
@@ -590,6 +575,7 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
       emit("Add a Koyeb account first")
       return
     }
+    if (_uiState.value.isDeploying) return
     viewModelScope.launch {
       _uiState.update { it.copy(isDeploying = true, deployProgress = "Preparing deployment…") }
       val result = runCatching {
@@ -656,13 +642,7 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
               } else null,
             archive =
               if (sourceMode == "ARCHIVE" && archiveId != null) {
-                ArchiveSourceDto(
-                  id = archiveId,
-                  buildpack = GitBuildpackDto(
-                    buildCommand = gitBuildCmd.trim().takeIf { it.isNotEmpty() },
-                    runCommand = gitRunCmd.trim().takeIf { it.isNotEmpty() },
-                  ),
-                )
+                ArchiveSourceDto(id = archiveId, buildpack = GitBuildpackDto())
               } else null,
           )
 
@@ -723,109 +703,39 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
     return TarGzPackager.packSingleFiles(files)
   }
 
-  fun createApp(name: String) {
-    val token = currentToken ?: return
-    viewModelScope.launch {
-      repository
-        .createApp(token, name)
-        .onSuccess {
-          emit("Created app ${it.name}")
-          refreshDashboard()
-        }
-        .onFailure { emit("Create app failed: ${it.message}") }
-    }
-  }
+  fun createApp(name: String) =
+    runDashboardAction("Create app failed", { "Created app ${it.name}" }) { repository.createApp(it, name) }
 
-  fun deleteApp(appId: String) {
-    val token = currentToken ?: return
-    viewModelScope.launch {
-      repository
-        .deleteApp(token, appId)
-        .onSuccess {
-          emit("App deleted")
-          refreshDashboard()
-        }
-        .onFailure { emit("Delete app failed: ${it.message}") }
-    }
-  }
+  fun deleteApp(appId: String) =
+    runDashboardAction("Delete app failed", { "App deleted" }) { repository.deleteApp(it, appId) }
 
-  fun createSecret(name: String, value: String) {
-    val token = currentToken ?: return
-    viewModelScope.launch {
-      repository
-        .createSecret(token, name, value)
-        .onSuccess {
-          emit("Secret '$name' saved")
-          refreshDashboard()
-        }
-        .onFailure { emit("Save secret failed: ${it.message}") }
-    }
-  }
+  fun createSecret(name: String, value: String) =
+    runDashboardAction("Save secret failed", { "Secret '$name' saved" }) { repository.createSecret(it, name, value) }
 
-  fun updateSecret(id: String, value: String) {
-    val token = currentToken ?: return
-    viewModelScope.launch {
-      repository
-        .updateSecret(token, id, value)
-        .onSuccess {
-          emit("Secret updated")
-          refreshDashboard()
-        }
-        .onFailure { emit("Update secret failed: ${it.message}") }
-    }
-  }
+  fun updateSecret(id: String, value: String) =
+    runDashboardAction("Update secret failed", { "Secret updated" }) { repository.updateSecret(it, id, value) }
 
-  fun deleteSecret(id: String) {
-    val token = currentToken ?: return
-    viewModelScope.launch {
-      repository
-        .deleteSecret(token, id)
-        .onSuccess {
-          emit("Secret deleted")
-          refreshDashboard()
-        }
-        .onFailure { emit("Delete secret failed: ${it.message}") }
-    }
-  }
+  fun deleteSecret(id: String) =
+    runDashboardAction("Delete secret failed", { "Secret deleted" }) { repository.deleteSecret(it, id) }
 
-  fun createDomain(name: String, appId: String) {
-    val token = currentToken ?: return
-    viewModelScope.launch {
-      repository
-        .createDomain(token, name, appId)
-        .onSuccess {
-          emit("Domain added")
-          refreshDashboard()
-        }
-        .onFailure { emit("Add domain failed: ${it.message}") }
-    }
-  }
+  fun createDomain(name: String, appId: String) =
+    runDashboardAction("Add domain failed", { "Domain added" }) { repository.createDomain(it, name, appId) }
 
-  fun refreshDomain(domainId: String) {
-    val token = currentToken ?: return
-    viewModelScope.launch {
-      repository
-        .refreshDomain(token, domainId)
-        .onSuccess {
-          emit("Domain status refreshed")
-          refreshDashboard()
-        }
-        .onFailure { emit("Refresh failed: ${it.message}") }
-    }
-  }
+  fun refreshDomain(domainId: String) =
+    runDashboardAction("Refresh failed", { "Domain status refreshed" }) { repository.refreshDomain(it, domainId) }
 
-  fun deleteDomain(domainId: String) {
-    val token = currentToken ?: return
-    viewModelScope.launch {
-      repository
-        .deleteDomain(token, domainId)
-        .onSuccess {
-          emit("Domain deleted")
-          refreshDashboard()
-        }
-        .onFailure { emit("Delete failed: ${it.message}") }
+  fun deleteDomain(domainId: String) =
+    runDashboardAction("Delete domain failed", { "Domain deleted" }) { repository.deleteDomain(it, domainId) }
+
+  private fun <T> runDashboardAction(
+    failureMessage: String,
+    successMessage: (T) -> String,
+    action: suspend (token: String) -> Result<T>,
+  ) =
+    runAction(failureMessage, action = action) {
+      emit(successMessage(it))
+      refreshDashboard()
     }
-  }
 
   fun startLogStream(serviceId: String, type: String = "runtime", deploymentId: String? = null) {
     val token = currentToken ?: return
@@ -833,18 +743,22 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
     _logsState.value = LogsUiState(isStreaming = true, logType = type, deploymentId = deploymentId)
     logJob =
       viewModelScope.launch {
+        val history = mutableSetOf<Triple<String, String, String>>()
         repository.queryHistoricalLogs(token, serviceId, deploymentId, type, limit = 100).onSuccess { hist ->
+          hist.forEach { history.add(Triple(it.timestamp, it.instanceId, it.message)) }
           _logsState.update { it.copy(lines = hist) }
         }
         KoyebLogsClient.tailLogs(token, serviceId, deploymentId, type).collect { ev ->
           when (ev) {
             LogStreamState.Connecting -> _logsState.update { it.copy(isStreaming = true, error = null) }
             LogStreamState.Connected -> _logsState.update { it.copy(isConnected = true, isStreaming = true) }
-            is LogStreamState.Line ->
-              _logsState.update { state ->
-                val updated = (state.lines + ev.entry).takeLast(500)
-                state.copy(lines = updated)
+            is LogStreamState.Line -> {
+              val line = ev.entry
+              val replayed = line.timestamp.isNotBlank() && Triple(line.timestamp, line.instanceId, line.message) in history
+              if (!replayed) {
+                _logsState.update { it.copy(lines = (it.lines + line).takeLast(500)) }
               }
+            }
             is LogStreamState.Error ->
               _logsState.update { it.copy(isConnected = false, isStreaming = false, error = ev.message) }
             LogStreamState.Closed -> _logsState.update { it.copy(isConnected = false, isStreaming = false) }
@@ -990,16 +904,15 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
   }
 
   fun openFilesFor(serviceId: String, instanceId: String) {
-    _filesState.update {
-      it.copy(selectedServiceId = serviceId, selectedInstanceId = instanceId, currentPath = "/")
-    }
+    resetFilesTarget(serviceId, instanceId)
     _uiState.update { it.copy(serviceDetail = null, currentTab = RootTab.FILES) }
-    loadDirectory("/")
   }
 
-  fun selectFilesTarget(serviceId: String, instanceId: String) {
+  fun selectFilesTarget(serviceId: String, instanceId: String) = resetFilesTarget(serviceId, instanceId)
+
+  private fun resetFilesTarget(serviceId: String, instanceId: String) {
     _filesState.update {
-      it.copy(selectedServiceId = serviceId, selectedInstanceId = instanceId, currentPath = "/", entries = emptyList(), error = null)
+      FilesUiState(selectedServiceId = serviceId, selectedInstanceId = instanceId, sortMode = it.sortMode)
     }
     loadDirectory("/")
   }
@@ -1012,7 +925,8 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
     val token = currentToken ?: return
     val instanceId = _filesState.value.selectedInstanceId ?: return
     val normalized = RemoteFileManager.normalizePath(path)
-    viewModelScope.launch {
+    directoryJob?.cancel()
+    directoryJob = viewModelScope.launch {
       _filesState.update { it.copy(isLoading = true, error = null, currentPath = normalized) }
       RemoteFileManager
         .listDirectory(token, instanceId, normalized)
@@ -1048,29 +962,35 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
       RemoteFileManager
         .readFileBytes(token, instanceId, entry.fullPath)
         .onSuccess { bytes ->
-          val text = String(bytes, Charsets.UTF_8)
-          _filesState.update {
-            it.copy(
-              editor =
-                OpenFileEditorState(
-                  path = entry.fullPath,
-                  name = entry.name,
-                  content = text,
-                  originalContent = text,
-                )
-            )
+          val text = decodeUtf8OrNull(bytes)
+          updateEditor(entry.fullPath) {
+            if (text == null) {
+              it.copy(isLoading = false, loadFailed = true, error = "Binary file. Use Download instead.")
+            } else {
+              it.copy(isLoading = false, content = text, originalContent = text)
+            }
           }
         }
         .onFailure { err ->
-          _filesState.update {
-            it.copy(
-              editor =
-                it.editor?.copy(isLoading = false, error = err.message ?: "Unable to open file")
-            )
+          updateEditor(entry.fullPath) {
+            it.copy(isLoading = false, loadFailed = true, error = err.message ?: "Unable to open file")
           }
         }
     }
   }
+
+  /** Applies [change] only while the editor still shows [path]. */
+  private fun updateEditor(path: String, change: (OpenFileEditorState) -> OpenFileEditorState) {
+    _filesState.update { state ->
+      val editor = state.editor?.takeIf { it.path == path } ?: return@update state
+      state.copy(editor = change(editor))
+    }
+  }
+
+  private fun decodeUtf8OrNull(bytes: ByteArray): String? =
+    runCatching { Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString() }
+      .getOrNull()
+      ?.takeIf { '\u0000' !in it }
 
   fun updateEditorContent(content: String) {
     _filesState.update { it.copy(editor = it.editor?.copy(content = content)) }
@@ -1084,19 +1004,18 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
     val token = currentToken ?: return
     val instanceId = _filesState.value.selectedInstanceId ?: return
     val editor = _filesState.value.editor ?: return
+    if (editor.isSaving || editor.isLoading || editor.loadFailed) return
+    updateEditor(editor.path) { it.copy(isSaving = true, error = null) }
     viewModelScope.launch {
-      _filesState.update { it.copy(editor = editor.copy(isSaving = true, error = null)) }
       RemoteFileManager
         .writeFileBytes(token, instanceId, editor.path, editor.content.toByteArray(Charsets.UTF_8))
         .onSuccess {
-          _filesState.update {
-            it.copy(editor = editor.copy(isSaving = false, originalContent = editor.content))
-          }
+          updateEditor(editor.path) { it.copy(isSaving = false, originalContent = editor.content) }
           emit("Saved ${editor.name}")
           loadDirectory(_filesState.value.currentPath)
         }
         .onFailure { err ->
-          _filesState.update { it.copy(editor = editor.copy(isSaving = false, error = err.message)) }
+          updateEditor(editor.path) { it.copy(isSaving = false, error = err.message) }
         }
     }
   }
@@ -1152,9 +1071,9 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
       runCatching {
         val bytes =
           withContext(Dispatchers.IO) {
-            context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            context.contentResolver.openInputStream(uri)?.use { it.readAtMost(MAX_TRANSFER_BYTES + 1) }
           } ?: error("Could not read selected file")
-        require(bytes.size <= 2 * 1024 * 1024) { "File exceeds 2 MB exec upload limit" }
+        require(bytes.size <= MAX_TRANSFER_BYTES) { "File exceeds 2 MB exec upload limit" }
         RemoteFileManager.writeFileBytes(
           token,
           instanceId,
@@ -1164,7 +1083,7 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
       }
         .onSuccess {
           emit("Uploaded $targetName")
-          loadDirectory(dir)
+          reloadIfShowing(dir)
         }
         .onFailure { err -> emit("Upload failed: ${err.message}") }
       _filesState.update { it.copy(isBusy = false, busyLabel = "") }
@@ -1177,7 +1096,7 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
     viewModelScope.launch {
       _filesState.update { it.copy(isBusy = true, busyLabel = "Downloading ${entry.name}…") }
       RemoteFileManager
-        .readFileBytes(token, instanceId, entry.fullPath, maxBytes = 2 * 1024 * 1024)
+        .readFileBytes(token, instanceId, entry.fullPath, maxBytes = MAX_TRANSFER_BYTES)
         .onSuccess { bytes ->
           runCatching {
             withContext(Dispatchers.IO) {
@@ -1203,10 +1122,25 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
     viewModelScope.launch {
       _filesState.update { it.copy(isBusy = true, busyLabel = label) }
       op(token, instanceId, dir)
-        .onSuccess { loadDirectory(dir) }
+        .onSuccess { reloadIfShowing(dir) }
         .onFailure { err -> emit(err.message ?: "Operation failed") }
       _filesState.update { it.copy(isBusy = false, busyLabel = "") }
     }
+  }
+
+  private fun reloadIfShowing(dir: String) {
+    if (_filesState.value.currentPath == dir) loadDirectory(dir)
+  }
+
+  private fun InputStream.readAtMost(limit: Int): ByteArray {
+    val out = ByteArrayOutputStream()
+    val buffer = ByteArray(8192)
+    while (out.size() < limit) {
+      val read = read(buffer, 0, minOf(buffer.size, limit - out.size()))
+      if (read < 0) break
+      out.write(buffer, 0, read)
+    }
+    return out.toByteArray()
   }
 
   private fun emit(message: String) {

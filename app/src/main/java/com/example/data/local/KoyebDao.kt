@@ -34,6 +34,12 @@ interface KoyebDao {
     markActiveAccount(id)
   }
 
+  @Transaction
+  suspend fun insertActiveAccount(account: AccountEntity): Long {
+    clearActiveAccount()
+    return insertAccount(account)
+  }
+
   @Query("DELETE FROM koyeb_accounts WHERE id = :id")
   suspend fun deleteAccountById(id: Long)
 

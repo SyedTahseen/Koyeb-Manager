@@ -144,12 +144,21 @@ data class ServiceDefinitionDto(
   val docker: DockerSourceDto? = null,
   val git: GitSourceDto? = null,
   val archive: ArchiveSourceDto? = null,
+  @param:Json(name = "health_checks") @RawJson val healthChecks: String? = null,
+  @RawJson val volumes: String? = null,
+  @param:Json(name = "config_files") @RawJson val configFiles: String? = null,
+  @param:Json(name = "proxy_ports") @RawJson val proxyPorts: String? = null,
+  @RawJson val strategy: String? = null,
+  @param:Json(name = "skip_cache") @RawJson val skipCache: String? = null,
+  @RawJson val mesh: String? = null,
+  @RawJson val database: String? = null,
 )
 
 @JsonClass(generateAdapter = true)
 data class RouteDto(
   val port: Int = 8000,
   val path: String = "/",
+  @param:Json(name = "security_policies") @RawJson val securityPolicies: String? = null,
 )
 
 @JsonClass(generateAdapter = true)
@@ -171,6 +180,7 @@ data class ScalingDto(
   val min: Int = 1,
   val max: Int = 1,
   val scopes: List<String>? = null,
+  @RawJson val targets: String? = null,
 )
 
 @JsonClass(generateAdapter = true)
@@ -186,6 +196,7 @@ data class DockerSourceDto(
   val args: List<String>? = null,
   @param:Json(name = "image_registry_secret") val imageRegistrySecret: String? = null,
   val privileged: Boolean? = null,
+  @RawJson val entrypoint: String? = null,
 )
 
 @JsonClass(generateAdapter = true)
@@ -211,6 +222,7 @@ data class GitDockerDto(
   val dockerfile: String? = null,
   val target: String? = null,
   val command: String? = null,
+  @RawJson val entrypoint: String? = null,
   val args: List<String>? = null,
   val privileged: Boolean? = null,
 )
