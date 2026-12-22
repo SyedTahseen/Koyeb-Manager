@@ -20,7 +20,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -34,8 +33,6 @@ import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.LinkOff
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -47,19 +44,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -68,6 +60,7 @@ import com.example.data.repository.EnrichedService
 import com.example.ui.ConsoleStatus
 import com.example.ui.ConsoleUiState
 import com.example.ui.TerminalEntry
+import com.example.ui.components.TargetSelector
 import com.example.ui.components.MonoBadge
 import com.example.ui.components.copyToClipboard
 import com.example.ui.components.instanceTargets
@@ -88,7 +81,7 @@ fun ConsoleScreen(
   state: ConsoleUiState,
   history: List<CommandHistoryEntity>,
   fontSizeSp: Int,
-  onSelectTarget: (serviceId: String, instanceId: String) -> Unit,
+  onSelectTarget: (instanceId: String) -> Unit,
   onConnect: (String) -> Unit,
   onDisconnect: () -> Unit,
   onDraftChange: (String) -> Unit,
@@ -99,7 +92,6 @@ fun ConsoleScreen(
 ) {
   val context = LocalContext.current
   val listState = rememberLazyListState()
-  var targetMenuOpen by remember { mutableStateOf(false) }
 
   val targets = remember(services) { instanceTargets(services) }
   val activeLabel =
@@ -131,48 +123,14 @@ fun ConsoleScreen(
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-      Box(modifier = Modifier.weight(1f)) {
-        Surface(
-          onClick = { if (targets.isNotEmpty()) targetMenuOpen = true },
-          shape = MaterialTheme.shapes.medium,
-          color = MaterialTheme.colorScheme.surface,
-          border = BorderStroke(1.dp, KoyebThemeExtras.status.border),
-          modifier = Modifier.fillMaxWidth(),
-        ) {
-          Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-          ) {
-            Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(dotColor))
-            Text(
-              text = activeLabel,
-              style = MaterialTheme.typography.labelMedium,
-              color = MaterialTheme.colorScheme.onSurface,
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis,
-              modifier = Modifier.weight(1f),
-            )
-          }
-        }
-        DropdownMenu(expanded = targetMenuOpen, onDismissRequest = { targetMenuOpen = false }) {
-          targets.forEach { target ->
-            val (svc, inst) = target
-            DropdownMenuItem(
-              text = {
-                Column {
-                  Text(target.label, fontFamily = JetBrainsMonoFontFamily, fontSize = 12.sp)
-                  Text("${svc.appName} • ${inst.status}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-              },
-              onClick = {
-                targetMenuOpen = false
-                onSelectTarget(svc.service.id, inst.id)
-              },
-            )
-          }
-        }
-      }
+      TargetSelector(
+        targets = targets,
+        activeLabel = activeLabel,
+        onSelect = onSelectTarget,
+        modifier = Modifier.weight(1f),
+        dotColor = dotColor,
+        showDetails = true,
+      )
 
       if (isConnected || isConnecting) {
         OutlinedButton(

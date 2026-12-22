@@ -32,7 +32,6 @@ fun Dropdown(label: String, value: String, choices: List<Pair<String, String>>, 
   }
 }
 
-/** Branches of a public GitHub repository. Falls back to typing if GitHub can't be reached. */
 @Composable
 fun BranchField(repo: String, branch: String, onChange: (String) -> Unit) {
   val branches by produceState(emptyList<String>(), repo) {

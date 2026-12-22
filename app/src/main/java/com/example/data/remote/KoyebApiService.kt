@@ -30,6 +30,13 @@ interface KoyebApiService {
     @Body request: CreateAppRequest,
   ): Response<AppResponse>
 
+  @PATCH("v1/apps/{id}")
+  suspend fun updateApp(
+    @Header("Authorization") auth: String,
+    @Path("id") id: String,
+    @Body request: UpdateAppRequest,
+  ): Response<AppResponse>
+
   @DELETE("v1/apps/{id}")
   suspend fun deleteApp(
     @Header("Authorization") auth: String,
@@ -39,7 +46,6 @@ interface KoyebApiService {
   @GET("v1/services")
   suspend fun listServices(
     @Header("Authorization") auth: String,
-    @Query("app_id") appId: String? = null,
     @Query("limit") limit: Int = 100,
     @Query("offset") offset: Int = 0,
   ): Response<ServicesListResponse>
@@ -86,7 +92,6 @@ interface KoyebApiService {
   suspend fun listDeployments(
     @Header("Authorization") auth: String,
     @Query("service_id") serviceId: String? = null,
-    @Query("app_id") appId: String? = null,
     @Query("limit") limit: Int = 30,
   ): Response<DeploymentsListResponse>
 
@@ -157,6 +162,13 @@ interface KoyebApiService {
     @Path("id") id: String,
   ): Response<DomainResponse>
 
+  @PATCH("v1/domains/{id}")
+  suspend fun updateDomain(
+    @Header("Authorization") auth: String,
+    @Path("id") id: String,
+    @Body request: UpdateDomainRequest,
+  ): Response<DomainResponse>
+
   @DELETE("v1/domains/{id}")
   suspend fun deleteDomain(
     @Header("Authorization") auth: String,
@@ -174,12 +186,6 @@ interface KoyebApiService {
     @Header("Authorization") auth: String,
     @Query("limit") limit: Int = 100,
   ): Response<InstanceTypesListResponse>
-
-  @POST("v1/archives")
-  suspend fun createArchive(
-    @Header("Authorization") auth: String,
-    @Body request: CreateArchiveRequest,
-  ): Response<CreateArchiveResponse>
 
   @GET("v1/streams/logs/query")
   suspend fun queryLogs(

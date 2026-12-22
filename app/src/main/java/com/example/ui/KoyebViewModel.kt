@@ -11,7 +11,6 @@ import com.example.data.local.PreferencesRepository
 import com.example.data.local.ThemeMode
 import com.example.data.local.UserPreferences
 import com.example.data.remote.AppDto
-import com.example.data.remote.ArchiveSourceDto
 import com.example.data.remote.DeploymentDto
 import com.example.data.remote.DockerSourceDto
 import com.example.data.remote.DomainDto
@@ -41,9 +40,7 @@ import com.example.data.remote.BranchDto
 import com.example.data.remote.ServiceDefinitionDto
 import com.example.data.remote.hoursAgoIso
 import com.example.data.remote.normalizeRepository
-import com.example.data.remote.splitCommandLine
 import com.example.data.remote.withValidTargets
-import com.example.data.remote.TarGzPackager
 import com.example.data.remote.TerminalEvent
 import com.example.data.repository.EnrichedService
 import com.example.data.repository.KoyebRepository
@@ -88,7 +85,6 @@ data class ServiceDetailState(
 
 data class LogsUiState(
   val isStreaming: Boolean = false,
-  val isConnected: Boolean = false,
   val logType: String = "runtime",
   val deploymentId: String? = null,
   val lines: List<LogLine> = emptyList(),
@@ -118,12 +114,32 @@ data class TerminalEntry(
 }
 
 data class ConsoleUiState(
-  val selectedServiceId: String? = null,
   val selectedInstanceId: String? = null,
   val status: ConsoleStatus = ConsoleStatus.IDLE,
   val lines: List<TerminalEntry> = emptyList(),
   val commandDraft: String = "",
   val statusMessage: String = "",
+)
+
+data class DeployRequest(
+  val serviceName: String,
+  val serviceType: String,
+  val sourceMode: String,
+  val dockerImage: String,
+  val gitRepo: String,
+  val gitBranch: String,
+  val gitBuilder: String,
+  val gitBuildCmd: String,
+  val gitRunCmd: String,
+  val gitDockerfile: String,
+  val regions: List<String>,
+  val instanceType: String,
+  val minScale: Int,
+  val maxScale: Int,
+  val port: Int,
+  val protocol: String,
+  val envVars: List<EnvVarDto>,
+  val options: ServiceOptions,
 )
 
 data class OpenFileEditorState(
@@ -140,7 +156,6 @@ data class OpenFileEditorState(
 }
 
 data class FilesUiState(
-  val selectedServiceId: String? = null,
   val selectedInstanceId: String? = null,
   val currentPath: String = "/",
   val entries: List<RemoteFileEntry> = emptyList(),
@@ -432,7 +447,6 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
     if (_consoleState.value.selectedInstanceId == null && firstWithInstance != null && firstInstance != null) {
       _consoleState.update {
         it.copy(
-          selectedServiceId = firstWithInstance.service.id,
           selectedInstanceId = firstInstance.id,
         )
       }
@@ -440,7 +454,6 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
     if (_filesState.value.selectedInstanceId == null && firstWithInstance != null && firstInstance != null) {
       _filesState.update {
         it.copy(
-          selectedServiceId = firstWithInstance.service.id,
           selectedInstanceId = firstInstance.id,
         )
       }
@@ -572,181 +585,112 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
     _uiState.update { it.copy(serviceDetail = it.serviceDetail?.copy(actionInFlight = label)) }
   }
 
-  fun deployNewService(
-    existingAppId: String?,
-    newAppName: String?,
-    serviceName: String,
-    serviceType: String,
-    sourceMode: String,
-    dockerImage: String,
-    dockerCommand: String,
-    gitRepo: String,
-    gitBranch: String,
-    gitBuilder: String,
-    gitBuildCmd: String,
-    gitRunCmd: String,
-    gitDockerfile: String,
-    archiveBytes: ByteArray?,
-    starterTemplateName: String?,
-    regions: List<String>,
-    instanceType: String,
-    minScale: Int,
-    maxScale: Int,
-    port: Int,
-    protocol: String,
-    envVars: List<EnvVarDto>,
-    options: ServiceOptions,
-  ) {
+  fun deployNewService(request: DeployRequest) {
     val token = currentToken ?: run {
       emit("Add a Koyeb account first")
       return
     }
     if (_uiState.value.isDeploying) return
     viewModelScope.launch {
-      _uiState.update { it.copy(isDeploying = true, deployProgress = "Preparing deployment…") }
-      val result = runCatching {
-        val cleanEnv =
-          envVars.filter { it.key.isNotBlank() && (!it.value.isNullOrEmpty() || !it.secret.isNullOrEmpty()) }
-            .ifEmpty { null }
+      with(request) {
+        _uiState.update { it.copy(isDeploying = true, deployProgress = "Preparing deployment…") }
+        val result = runCatching {
+          val cleanEnv =
+            envVars.filter { it.key.isNotBlank() && (!it.value.isNullOrEmpty() || !it.secret.isNullOrEmpty()) }
+              .ifEmpty { null }
 
-        val definition =
-          ServiceDefinitionDto(
-            name = serviceName.trim(),
-            type = serviceType,
-            regions = regions.ifEmpty { listOf("fra") },
-            instanceTypes = listOf(InstanceTypeScopeDto(type = instanceType.ifBlank { "nano" })),
-            scalings =
-              listOf(
+          val definition =
+            ServiceDefinitionDto(
+              name = serviceName.trim(),
+              type = serviceType,
+              regions = regions.ifEmpty { listOf("fra") },
+              instanceTypes = listOf(InstanceTypeScopeDto(type = instanceType.ifBlank { "nano" })),
+              scalings =
+                listOf(
+                  (if (serviceType == "WEB") minScale.coerceAtLeast(0) else minScale.coerceAtLeast(1)).let { min ->
+                    ScalingDto(min = min, max = maxScale.coerceAtLeast(min.coerceAtLeast(1))).withValidTargets()
+                  }.let {
+                    if (instanceType == "free") ScalingDto(min = 0, max = 1) else it
+                  }
+                ),
+              ports = if (serviceType == "WEB") listOf(PortDto(port = port, protocol = protocol)) else null,
+              routes = if (serviceType == "WEB" && protocol != "tcp") listOf(RouteDto(port = port, path = "/")) else null,
+              env = cleanEnv,
+              docker =
+                if (sourceMode == "DOCKER") DockerSourceDto(image = dockerImage.trim()) else null,
+              git =
+                if (sourceMode == "GIT") {
+                  GitSourceDto(
+                    repository = normalizeRepository(gitRepo),
+                    branch = gitBranch.trim().ifEmpty { "main" },
+                    buildpack =
+                      if (gitBuilder == "buildpack") {
+                        GitBuildpackDto(
+                          buildCommand = gitBuildCmd.trim().takeIf { it.isNotEmpty() },
+                          runCommand = gitRunCmd.trim().takeIf { it.isNotEmpty() },
+                        )
+                      } else null,
+                    docker =
+                      if (gitBuilder == "docker") {
+                        GitDockerDto(
+                          dockerfile = gitDockerfile.trim().takeIf { it.isNotEmpty() },
+                        )
+                      } else null,
+                  )
+                } else null,
+            ).let { options.applyTo(it) }
 
-                (if (serviceType == "WEB") minScale.coerceAtLeast(0) else minScale.coerceAtLeast(1)).let { min ->
-                  ScalingDto(min = min, max = maxScale.coerceAtLeast(min.coerceAtLeast(1))).withValidTargets()
-                }.let {
-                  // Koyeb fixes the Free instance at 0 to 1 with scale-to-zero.
-                  if (instanceType == "free") ScalingDto(min = 0, max = 1) else it
-                }
-              ),
-            ports = if (serviceType == "WEB") listOf(PortDto(port = port, protocol = protocol)) else null,
-            routes = if (serviceType == "WEB" && protocol != "tcp") listOf(RouteDto(port = port, path = "/")) else null,
-            env = cleanEnv,
-            docker =
-              if (sourceMode == "DOCKER") {
+          (options.inputError() ?: serviceRuleError(definition, _uiState.value.volumes))?.let { error(it) }
 
-                val words = splitCommandLine(dockerCommand)
-                DockerSourceDto(
-                  image = dockerImage.trim(),
-                  command = words.firstOrNull(),
-                  args = words.drop(1).ifEmpty { null },
-                )
-              } else null,
-            git =
-              if (sourceMode == "GIT") {
-                GitSourceDto(
-                  repository = normalizeRepository(gitRepo),
-                  branch = gitBranch.trim().ifEmpty { "main" },
-                  buildpack =
-                    if (gitBuilder == "buildpack") {
-                      GitBuildpackDto(
-                        buildCommand = gitBuildCmd.trim().takeIf { it.isNotEmpty() },
-                        runCommand = gitRunCmd.trim().takeIf { it.isNotEmpty() },
-                      )
-                    } else null,
-                  docker =
-                    if (gitBuilder == "docker") {
-                      GitDockerDto(
-                        dockerfile = gitDockerfile.trim().takeIf { it.isNotEmpty() },
-                      )
-                    } else null,
-                )
-              } else null,
-          ).let { options.applyTo(it) }
+          val appName = serviceName.trim()
+          val targetAppId =
+            _uiState.value.apps.firstOrNull { it.name == appName }?.id
+              ?: run {
+                _uiState.update { it.copy(deployProgress = "Creating app '$appName'…") }
+                repository.createApp(token, appName).getOrThrow().id
+              }
 
-        (options.inputError() ?: serviceRuleError(definition, _uiState.value.volumes))?.let { error(it) }
+          _uiState.update { it.copy(deployProgress = "Launching service '$serviceName'…") }
+          repository.createService(
+            token,
+            targetAppId,
+            definition,
+          ).getOrThrow()
+        }
 
-        val targetAppId =
-          if (!existingAppId.isNullOrBlank()) {
-            existingAppId
-          } else {
-            val appName = newAppName?.trim().orEmpty().ifEmpty { "$serviceName-app" }
-            _uiState.update { it.copy(deployProgress = "Creating app '$appName'…") }
-            repository.createApp(token, appName).getOrThrow().id
+        result
+          .onSuccess { created ->
+            _uiState.update { it.copy(isDeploying = false, deployProgress = "", currentTab = RootTab.SERVICES) }
+            emit("Deployed ${created.name}!")
+            refreshDashboard()
           }
-
-        val archiveId =
-          if (sourceMode == "ARCHIVE") {
-            val bytes =
-              archiveBytes
-                ?: buildStarterArchive(starterTemplateName ?: "node-hello", port)
-            _uiState.update {
-              it.copy(deployProgress = "Uploading archive (${RemoteFileManager.formatFileSize(bytes.size.toLong())})…")
-            }
-            repository.uploadArchiveAndGetId(token, bytes).getOrThrow()
-          } else null
-
-        _uiState.update { it.copy(deployProgress = "Launching service '$serviceName'…") }
-        repository.createService(
-          token,
-          targetAppId,
-          definition.copy(archive = archiveId?.let { ArchiveSourceDto(id = it, buildpack = GitBuildpackDto()) }),
-        ).getOrThrow()
+          .onFailure { err ->
+            _uiState.update { it.copy(isDeploying = false, deployProgress = "") }
+            emit("Deploy failed: ${err.message}")
+          }
       }
-
-      result
-        .onSuccess { created ->
-          _uiState.update { it.copy(isDeploying = false, deployProgress = "", currentTab = RootTab.SERVICES) }
-          emit("Deployed ${created.name}!")
-          refreshDashboard()
-        }
-        .onFailure { err ->
-          _uiState.update { it.copy(isDeploying = false, deployProgress = "") }
-          emit("Deploy failed: ${err.message}")
-        }
     }
-  }
-
-  private fun buildStarterArchive(template: String, port: Int): ByteArray {
-    val files =
-      when (template) {
-        "python-http" ->
-          mapOf(
-            "main.py" to
-              """
-              import os
-              from http.server import HTTPServer, BaseHTTPRequestHandler
-              class Handler(BaseHTTPRequestHandler):
-                  def do_GET(self):
-                      self.send_response(200)
-                      self.send_header('Content-type', 'text/plain')
-                      self.end_headers()
-                      self.wfile.write(b'Hello from Koyeb Python service!')
-              port = int(os.environ.get('PORT', '$port'))
-              HTTPServer(('0.0.0.0', port), Handler).serve_forever()
-              """.trimIndent().toByteArray(),
-            "Procfile" to "web: python3 main.py\n".toByteArray(),
-
-            "requirements.txt" to ByteArray(0),
-          )
-        else ->
-          mapOf(
-            "package.json" to
-              """
-              {"name":"koyeb-app","version":"1.0.0","scripts":{"start":"node server.js"}}
-              """.trimIndent().toByteArray(),
-            "server.js" to
-              """
-              const http = require('http');
-              const port = process.env.PORT || $port;
-              http.createServer((req, res) => {
-                res.writeHead(200, {'Content-Type': 'text/plain'});
-                res.end('Hello from Koyeb Node service!\n');
-              }).listen(port, '0.0.0.0', () => console.log('Listening on ' + port));
-              """.trimIndent().toByteArray(),
-          )
-      }
-    return TarGzPackager.packSingleFiles(files)
   }
 
   fun createApp(name: String) =
     runDashboardAction("Create app failed", { "Created app ${it.name}" }) { repository.createApp(it, name) }
+
+  fun editApp(appId: String, newName: String?, domainId: String?, newSubdomain: String?) {
+    val token = currentToken ?: return
+    viewModelScope.launch {
+      if (newName != null) {
+        repository.renameApp(token, appId, newName)
+          .onSuccess { emit("App renamed to $newName") }
+          .onFailure { emit("Rename app failed: ${it.message}") }
+      }
+      if (domainId != null && newSubdomain != null) {
+        repository.updateSubdomain(token, domainId, newSubdomain)
+          .onSuccess { emit("URL changed to $newSubdomain.koyeb.app") }
+          .onFailure { emit("Change URL failed: ${it.message}") }
+      }
+      refreshDashboard()
+    }
+  }
 
   fun deleteApp(appId: String) =
     runDashboardAction("Delete app failed", { "App deleted" }) { repository.deleteApp(it, appId) }
@@ -862,7 +806,7 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
         KoyebLogsClient.tailLogs(token, serviceId, deploymentId, type).collect { ev ->
           when (ev) {
             LogStreamState.Connecting -> _logsState.update { it.copy(isStreaming = true, error = null) }
-            LogStreamState.Connected -> _logsState.update { it.copy(isConnected = true, isStreaming = true) }
+            LogStreamState.Connected -> _logsState.update { it.copy(isStreaming = true) }
             is LogStreamState.Line -> {
               val line = ev.entry
               val replayed = line.timestamp.isNotBlank() && Triple(line.timestamp, line.instanceId, line.message) in history
@@ -871,8 +815,8 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
               }
             }
             is LogStreamState.Error ->
-              _logsState.update { it.copy(isConnected = false, isStreaming = false, error = ev.message) }
-            LogStreamState.Closed -> _logsState.update { it.copy(isConnected = false, isStreaming = false) }
+              _logsState.update { it.copy(isStreaming = false, error = ev.message) }
+            LogStreamState.Closed -> _logsState.update { it.copy(isStreaming = false) }
           }
         }
       }
@@ -881,24 +825,24 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
   fun stopLogStream() {
     logJob?.cancel()
     logJob = null
-    _logsState.update { it.copy(isStreaming = false, isConnected = false) }
+    _logsState.update { it.copy(isStreaming = false) }
   }
 
   fun clearLogs() {
     _logsState.update { it.copy(lines = emptyList()) }
   }
 
-  fun openConsoleFor(serviceId: String, instanceId: String) {
-    selectConsoleTarget(serviceId, instanceId)
+  fun openConsoleFor(instanceId: String) {
+    selectConsoleTarget(instanceId)
     _uiState.update { it.copy(serviceDetail = null, currentTab = RootTab.CONSOLE) }
     connectConsole()
   }
 
-  fun selectConsoleTarget(serviceId: String, instanceId: String) {
+  fun selectConsoleTarget(instanceId: String) {
     if (_consoleState.value.selectedInstanceId != instanceId) {
       disconnectConsole()
     }
-    _consoleState.update { it.copy(selectedServiceId = serviceId, selectedInstanceId = instanceId) }
+    _consoleState.update { it.copy(selectedInstanceId = instanceId) }
   }
 
   fun updateCommandDraft(draft: String) {
@@ -1014,16 +958,16 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
     }
   }
 
-  fun openFilesFor(serviceId: String, instanceId: String) {
-    resetFilesTarget(serviceId, instanceId)
+  fun openFilesFor(instanceId: String) {
+    resetFilesTarget(instanceId)
     _uiState.update { it.copy(serviceDetail = null, currentTab = RootTab.FILES) }
   }
 
-  fun selectFilesTarget(serviceId: String, instanceId: String) = resetFilesTarget(serviceId, instanceId)
+  fun selectFilesTarget(instanceId: String) = resetFilesTarget(instanceId)
 
-  private fun resetFilesTarget(serviceId: String, instanceId: String) {
+  private fun resetFilesTarget(instanceId: String) {
     _filesState.update {
-      FilesUiState(selectedServiceId = serviceId, selectedInstanceId = instanceId, sortMode = it.sortMode)
+      FilesUiState(selectedInstanceId = instanceId, sortMode = it.sortMode)
     }
     loadDirectory("/")
   }

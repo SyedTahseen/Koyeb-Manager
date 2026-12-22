@@ -99,7 +99,6 @@ internal fun VolumesPane(
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
           OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
           FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-
             listOf("fra" to "Frankfurt", "was" to "Washington").forEach { (id, label) ->
               FilterChip(selected = region == id, onClick = { region = id }, label = { Text(label) })
             }

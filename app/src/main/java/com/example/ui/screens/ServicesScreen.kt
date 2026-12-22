@@ -55,7 +55,9 @@ import com.example.data.repository.EnrichedService
 import com.example.ui.MainUiState
 import com.example.ui.components.ConfirmDialog
 import com.example.ui.components.ConsoleCard
+import com.example.ui.components.EditAppDialog
 import com.example.ui.components.StatusPill
+import com.example.ui.components.autoDomain
 import com.example.ui.components.formatRelativeTime
 import com.example.ui.components.openUrlInBrowser
 import com.example.ui.theme.KoyebThemeExtras
@@ -73,12 +75,15 @@ fun ServicesScreen(
   onPause: (String) -> Unit,
   onResume: (String) -> Unit,
   onDelete: (String) -> Unit,
-  onOpenConsole: (String, String) -> Unit,
-  onOpenFiles: (String, String) -> Unit,
+  onOpenConsole: (String) -> Unit,
+  onOpenFiles: (String) -> Unit,
+  onEditApp: (appId: String, newName: String?, domainId: String?, newSubdomain: String?) -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val context = LocalContext.current
   var confirmDeleteService by remember { mutableStateOf<EnrichedService?>(null) }
+
+  var editAppId by remember { mutableStateOf<String?>(null) }
 
   val healthyCount = state.services.count { it.service.status.equals("HEALTHY", true) }
 
@@ -251,18 +256,28 @@ fun ServicesScreen(
           onPause = { onPause(item.service.id) },
           onResume = { onResume(item.service.id) },
           onDelete = { confirmDeleteService = item },
+          onEditApp = { editAppId = item.service.appId },
           onConsole = {
             val inst = item.preferredInstance
-            if (inst != null) onOpenConsole(item.service.id, inst.id) else onOpenDetail(item)
+            if (inst != null) onOpenConsole(inst.id) else onOpenDetail(item)
           },
           onFiles = {
             val inst = item.preferredInstance
-            if (inst != null) onOpenFiles(item.service.id, inst.id) else onOpenDetail(item)
+            if (inst != null) onOpenFiles(inst.id) else onOpenDetail(item)
           },
         )
       }
     }
   }
+  }
+
+  state.apps.firstOrNull { it.id == editAppId }?.let { app ->
+    EditAppDialog(
+      app = app,
+      domain = autoDomain(app, state.domains),
+      onDismiss = { editAppId = null },
+      onSave = { newName, domainId, subdomain -> onEditApp(app.id, newName, domainId, subdomain) },
+    )
   }
 
   confirmDeleteService?.let { svc ->
@@ -286,6 +301,7 @@ private fun ServiceCard(
   onDelete: () -> Unit,
   onConsole: () -> Unit,
   onFiles: () -> Unit,
+  onEditApp: () -> Unit,
 ) {
   var menuExpanded by remember { mutableStateOf(false) }
   val isPaused = item.service.status.uppercase().contains("PAUS")
@@ -326,6 +342,7 @@ private fun ServiceCard(
             if (item.publicUrl != null) {
               DropdownMenuItem(text = { Text("Open in browser") }, onClick = { menuExpanded = false; onOpenUrl() })
             }
+            DropdownMenuItem(text = { Text("Edit app name & URL") }, onClick = { menuExpanded = false; onEditApp() })
             DropdownMenuItem(
               text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
               onClick = { menuExpanded = false; onDelete() },

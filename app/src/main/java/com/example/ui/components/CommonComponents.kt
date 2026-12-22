@@ -171,35 +171,6 @@ fun AccountSwitcherChip(
   }
 }
 
-@Composable
-fun SectionHeader(
-  title: String,
-  subtitle: String? = null,
-  modifier: Modifier = Modifier,
-) {
-  Row(
-    modifier = modifier.fillMaxWidth(),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.SpaceBetween,
-  ) {
-    Column(modifier = Modifier.weight(1f)) {
-      Text(
-        text = title,
-        style = MaterialTheme.typography.titleLarge,
-        color = MaterialTheme.colorScheme.onBackground,
-      )
-      if (!subtitle.isNullOrBlank()) {
-        Spacer(Modifier.height(2.dp))
-        Text(
-          text = subtitle,
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-      }
-    }
-  }
-}
-
 fun copyToClipboard(context: Context, label: String, text: String) {
   val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
   cb.setPrimaryClip(ClipData.newPlainText(label, text))

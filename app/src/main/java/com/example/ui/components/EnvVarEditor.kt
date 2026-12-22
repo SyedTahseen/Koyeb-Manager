@@ -74,7 +74,6 @@ private fun parseRaw(raw: String, previous: List<EnvVarDto>): List<EnvVarDto>? {
 
 @Composable
 fun EnvVarEditor(items: SnapshotStateList<EnvVarDto>, allSecrets: List<SecretDto>) {
-
   val secrets = allSecrets.filter { it.type != "REGISTRY" }
   var rawText by remember { mutableStateOf<String?>(null) }
 

@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.CloudQueue
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.ManageAccounts
@@ -41,7 +40,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -95,7 +93,7 @@ class MainActivity : ComponentActivity() {
           ThemeMode.SYSTEM -> isSystemInDarkTheme()
         }
       KoyebTheme(darkTheme = darkTheme) {
-        KoyebApp(vm = vm, darkTheme = darkTheme)
+        KoyebApp(vm = vm)
       }
     }
   }
@@ -124,7 +122,6 @@ private val bottomItems = navItems.filter { it.tab != RootTab.DEPLOY }
 @Composable
 private fun KoyebApp(
   vm: KoyebViewModel,
-  darkTheme: Boolean,
 ) {
   val uiState by vm.uiState.collectAsStateWithLifecycle()
   val logsState by vm.logsState.collectAsStateWithLifecycle()
@@ -146,6 +143,17 @@ private fun KoyebApp(
     return
   }
 
+  val addAccountDialog: @Composable () -> Unit = {
+    if (uiState.showAddAccountDialog) {
+      AddAccountDialog(
+        isLoading = uiState.isAddingAccount,
+        errorMessage = uiState.addAccountError,
+        onDismiss = { vm.showAddAccountDialog(false) },
+        onConfirm = { label, token -> vm.addAccount(label, token) },
+      )
+    }
+  }
+
   if (uiState.activeAccount == null) {
     Scaffold(
       contentWindowInsets = WindowInsets.safeDrawing,
@@ -157,14 +165,7 @@ private fun KoyebApp(
         modifier = Modifier.padding(innerPadding),
       )
     }
-    if (uiState.showAddAccountDialog) {
-      AddAccountDialog(
-        isLoading = uiState.isAddingAccount,
-        errorMessage = uiState.addAccountError,
-        onDismiss = { vm.showAddAccountDialog(false) },
-        onConfirm = { label, token -> vm.addAccount(label, token) },
-      )
-    }
+    addAccountDialog()
     return
   }
 
@@ -217,12 +218,7 @@ private fun KoyebApp(
             NavigationRailItem(
               selected = selected,
               onClick = { vm.selectTab(item.tab) },
-              icon = {
-                Icon(
-                  if (selected) item.selectedIcon else item.unselectedIcon,
-                  contentDescription = stringResource(item.labelRes),
-                )
-              },
+              icon = { NavIcon(item, selected) },
               label = { Text(stringResource(item.labelRes)) },
               modifier = Modifier.testTag(item.testTag),
             )
@@ -285,6 +281,7 @@ private fun KoyebApp(
                 onDelete = { id -> vm.deleteService(id, closeDetail = false) },
                 onOpenConsole = vm::openConsoleFor,
                 onOpenFiles = vm::openFilesFor,
+                onEditApp = vm::editApp,
               )
             RootTab.DEPLOY ->
               DeployScreen(
@@ -373,14 +370,15 @@ private fun KoyebApp(
     )
   }
 
-  if (uiState.showAddAccountDialog) {
-    AddAccountDialog(
-      isLoading = uiState.isAddingAccount,
-      errorMessage = uiState.addAccountError,
-      onDismiss = { vm.showAddAccountDialog(false) },
-      onConfirm = { label, token -> vm.addAccount(label, token) },
-    )
-  }
+  addAccountDialog()
+}
+
+@Composable
+private fun NavIcon(item: NavItem, selected: Boolean) {
+  Icon(
+    if (selected) item.selectedIcon else item.unselectedIcon,
+    contentDescription = stringResource(item.labelRes),
+  )
 }
 
 @Composable
@@ -393,12 +391,7 @@ private fun BottomNav(current: RootTab, onSelect: (RootTab) -> Unit) {
         NavigationBarItem(
           selected = selected,
           onClick = { onSelect(item.tab) },
-          icon = {
-            Icon(
-              if (selected) item.selectedIcon else item.unselectedIcon,
-              contentDescription = stringResource(item.labelRes),
-            )
-          },
+          icon = { NavIcon(item, selected) },
           label = { Text(stringResource(item.labelRes), maxLines = 1) },
           modifier = Modifier.testTag(item.testTag),
           colors =

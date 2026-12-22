@@ -12,7 +12,6 @@ import com.example.data.remote.CreateVolumeRequest
 import com.example.data.remote.CreateRegistrySecretRequest
 import com.example.data.remote.BranchDto
 import com.example.data.remote.CreateAppRequest
-import com.example.data.remote.CreateArchiveRequest
 import com.example.data.remote.CreateDomainRequest
 import com.example.data.remote.CreateSecretRequest
 import com.example.data.remote.CreateServiceRequest
@@ -27,6 +26,8 @@ import com.example.data.remote.OrganizationDto
 import com.example.data.remote.RedeployServiceRequest
 import com.example.data.remote.RegionDto
 import com.example.data.remote.SecretDto
+import com.example.data.remote.UpdateAppRequest
+import com.example.data.remote.UpdateDomainRequest
 import com.example.data.remote.ServiceDefinitionDto
 import com.example.data.remote.ServiceDto
 import com.example.data.remote.UpdateSecretRequest
@@ -183,7 +184,6 @@ class KoyebRepository(
     executeCall {
       val auth = KoyebHttpClient.bearer(token)
       coroutineScope {
-
         val appsCall = async { allPages { api.listApps(auth, offset = it).bodyOrThrow().apps } }
         val servicesCall = async { allPages { api.listServices(auth, offset = it).bodyOrThrow().services } }
         val deploymentsCall = async { optional("deployments") { api.listDeployments(auth, limit = 100).bodyOrThrow().deployments } }
@@ -252,7 +252,7 @@ class KoyebRepository(
     executeCall {
       val auth = KoyebHttpClient.bearer(token)
       var failure: String? = null
-      // Each metric is loaded on its own, so one failure doesn't hide the other.
+
       suspend fun latest(metric: String): Double? =
         try {
           api.getMetrics(auth, serviceId, metric).bodyOrThrow().metrics.orEmpty()
@@ -301,6 +301,12 @@ class KoyebRepository(
         ?: error("Koyeb returned an empty app response")
     }
 
+  suspend fun renameApp(token: String, appId: String, name: String): Result<Unit> =
+    command { api.updateApp(KoyebHttpClient.bearer(token), appId, UpdateAppRequest(name.trim())) }
+
+  suspend fun updateSubdomain(token: String, domainId: String, subdomain: String): Result<Unit> =
+    command { api.updateDomain(KoyebHttpClient.bearer(token), domainId, UpdateDomainRequest(subdomain)) }
+
   suspend fun deleteApp(token: String, appId: String): Result<Unit> =
     command { api.deleteApp(KoyebHttpClient.bearer(token), appId) }
 
@@ -308,22 +314,6 @@ class KoyebRepository(
     executeCall {
       api.createService(KoyebHttpClient.bearer(token), CreateServiceRequest(appId, definition)).bodyOrThrow().service
         ?: error("Koyeb returned an empty service response")
-    }
-
-  suspend fun uploadArchiveAndGetId(token: String, tarGzBytes: ByteArray): Result<String> =
-    executeCall {
-      val request = CreateArchiveRequest(size = tarGzBytes.size.toLong())
-      val archive =
-        api.createArchive(KoyebHttpClient.bearer(token), request).bodyOrThrow().archive
-          ?: error("Missing archive metadata from Koyeb")
-      check(archive.uploadUrl.isNotBlank()) { "Missing upload URL from Koyeb" }
-      val headers =
-        archive.uploadHeaders?.let { raw ->
-          val obj = JSONObject(raw.json)
-          obj.keys().asSequence().associateWith { obj.getString(it) }
-        }.orEmpty()
-      KoyebHttpClient.uploadArchiveBytes(archive.uploadUrl, tarGzBytes, headers).getOrThrow()
-      archive.id
     }
 
   suspend fun createSecret(token: String, name: String, value: String): Result<Unit> =
@@ -469,7 +459,7 @@ class KoyebRepository(
         if (raw.startsWith("{")) {
           val obj = JSONObject(raw)
           val message = obj.optString("message").ifBlank { obj.optString("error") }
-          // Validation errors list the rejected settings in "fields".
+
           val fields = obj.optJSONArray("fields")
           val details =
             (0 until (fields?.length() ?: 0)).mapNotNull { i ->

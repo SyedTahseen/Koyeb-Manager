@@ -1,17 +1,11 @@
 package com.example.ui.screens
 
-import android.net.Uri
-import android.provider.OpenableColumns
-import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,102 +17,56 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Archive
-import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.RocketLaunch
-import androidx.compose.material.icons.rounded.UploadFile
-import androidx.compose.material.icons.rounded.ViewInAr
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.data.remote.EnvVarDto
 import com.example.data.remote.PortConfig
 import com.example.data.remote.HealthType
 import com.example.data.remote.RepositoryDto
-import com.example.data.remote.ServiceOptions
 import com.example.data.remote.normalizeRepository
-import com.example.data.remote.RemoteFileManager
+import com.example.ui.DeployRequest
 import com.example.ui.MainUiState
 import com.example.ui.components.ConsoleCard
 import com.example.ui.components.EnvVarEditor
-import com.example.ui.components.MonoBadge
 import com.example.ui.components.RegistrySecretPicker
 import com.example.ui.components.SearchPickerDialog
 import com.example.ui.components.ServiceOptionsEditor
 import com.example.ui.theme.KoyebThemeExtras
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DeployScreen(
   state: MainUiState,
-  onDeploy: (
-    existingAppId: String?,
-    newAppName: String?,
-    serviceName: String,
-    serviceType: String,
-    sourceMode: String,
-    dockerImage: String,
-    dockerCommand: String,
-    gitRepo: String,
-    gitBranch: String,
-    gitBuilder: String,
-    gitBuildCmd: String,
-    gitRunCmd: String,
-    gitDockerfile: String,
-    archiveBytes: ByteArray?,
-    starterTemplateName: String?,
-    regions: List<String>,
-    instanceType: String,
-    minScale: Int,
-    maxScale: Int,
-    port: Int,
-    protocol: String,
-    envVars: List<EnvVarDto>,
-    options: ServiceOptions,
-  ) -> Unit,
+  onDeploy: (DeployRequest) -> Unit,
   onSearchRepositories: (String) -> Unit,
   onSearchBranches: (repositoryId: String, query: String) -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  val context = LocalContext.current
-
-  var selectedAppId by remember(state.apps) { mutableStateOf(state.apps.firstOrNull()?.id) }
-  var createNewApp by remember { mutableStateOf(state.apps.isEmpty()) }
-  var newAppName by remember { mutableStateOf("") }
   var serviceName by remember { mutableStateOf("") }
   var serviceType by remember { mutableStateOf("WEB") }
   var sourceMode by remember { mutableStateOf("GIT") }
 
   var dockerImage by remember { mutableStateOf("") }
-  var dockerCommand by remember { mutableStateOf("") }
 
   var gitRepo by remember { mutableStateOf("") }
   var gitBranch by remember { mutableStateOf("main") }
@@ -126,37 +74,6 @@ fun DeployScreen(
   var gitBuildCmd by remember { mutableStateOf("") }
   var gitRunCmd by remember { mutableStateOf("") }
   var gitDockerfile by remember { mutableStateOf("") }
-
-  var archiveBytes by remember { mutableStateOf<ByteArray?>(null) }
-  var archiveFileName by remember { mutableStateOf<String?>(null) }
-  var starterTemplate by remember { mutableStateOf("node-hello") }
-
-  val scope = rememberCoroutineScope()
-  val archivePicker =
-    rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-      if (uri != null) {
-        scope.launch {
-          runCatching {
-            withContext(Dispatchers.IO) {
-              val name =
-                context.contentResolver.query(uri, null, null, null, null)?.use { c ->
-                  val idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                  if (c.moveToFirst() && idx >= 0) c.getString(idx) else null
-                } ?: "archive.tar.gz"
-              val bytes =
-                context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                  ?: error("Unable to open archive")
-              name to bytes
-            }
-          }
-            .onSuccess { (name, bytes) ->
-              archiveFileName = name
-              archiveBytes = bytes
-            }
-            .onFailure { Toast.makeText(context, "Could not read archive", Toast.LENGTH_SHORT).show() }
-        }
-      }
-    }
 
   val availableRegions =
     remember(state.regions) {
@@ -209,8 +126,7 @@ fun DeployScreen(
       serviceName.trim().isNotEmpty() &&
       when (sourceMode) {
         "DOCKER" -> dockerImage.trim().isNotEmpty()
-        "GIT" -> gitRepo.trim().isNotEmpty()
-        else -> true
+        else -> gitRepo.trim().isNotEmpty()
       }
 
   var open by remember { mutableStateOf("Source") }
@@ -221,7 +137,7 @@ fun DeployScreen(
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     item {
-      Section("Service type", if (serviceType == "WEB") "Web service" else "Worker", open == "Service type", { open = if (open == "Service type") "" else "Service type" }) {
+      Section("Service type", if (serviceType == "WEB") "Web service" else "Worker", open, { open = it }) {
         if (selectedInstanceType == "free") {
           Text("Workers are not available with the Free instance.", style = MaterialTheme.typography.bodySmall)
         }
@@ -231,8 +147,7 @@ fun DeployScreen(
     }
 
     item {
-      Section("Source", when (sourceMode) { "GIT" -> gitRepo.ifBlank { "Git repository" }; "DOCKER" -> dockerImage; else -> "Archive" }, open == "Source", { open = if (open == "Source") "" else "Source" }) {
-
+      Section("Source", if (sourceMode == "DOCKER") dockerImage else gitRepo.ifBlank { "Git repository" }, open, { open = it }) {
         ChoiceRow("GitHub", sourceMode == "GIT") { sourceMode = "GIT" }
         ChoiceRow("Docker", sourceMode == "DOCKER") { sourceMode = "DOCKER" }
         if (sourceMode == "GIT") {
@@ -262,8 +177,7 @@ fun DeployScreen(
 
     if (sourceMode == "GIT") {
     item {
-      Section("Builder", if (gitBuilder == "docker") "Dockerfile" else "Buildpack", open == "Builder", { open = if (open == "Builder") "" else "Builder" }) {
-
+      Section("Builder", if (gitBuilder == "docker") "Dockerfile" else "Buildpack", open, { open = it }) {
         OptionCard("Buildpack", "Uses buildpacks to detect your project's language, install dependencies, and package the environment into a runnable image", gitBuilder == "buildpack") { gitBuilder = "buildpack" }
         OptionCard("Dockerfile", "If your repository contains a Dockerfile, Koyeb can use it to build a runnable container image for your project", gitBuilder == "docker") { gitBuilder = "docker" }
         val builderName = if (gitBuilder == "docker") "Dockerfile" else "Buildpack"
@@ -292,20 +206,19 @@ fun DeployScreen(
     }
 
     item {
-      Section("Environment variables", "${envVars.size} variables", open == "Environment variables", { open = if (open == "Environment variables") "" else "Environment variables" }) {
+      Section("Environment variables", "${envVars.size} variables", open, { open = it }) {
         EnvVarEditor(envVars, state.secrets)
       }
     }
 
     item {
-      Section("Instance", "$selectedInstanceType · ${selectedRegions.joinToString().uppercase()}", open == "Instance", { open = if (open == "Instance") "" else "Instance" }) {
-
+      Section("Instance", "$selectedInstanceType · ${selectedRegions.joinToString().uppercase()}", open, { open = it }) {
         InstanceCards(state.instanceTypes, availableInstanceTypes, selectedInstanceType, availableRegions, selectedRegions) { selectedInstanceType = it }
       }
     }
 
     item {
-      Section("Scaling", if (selectedInstanceType == "free") "0 to 1 (fixed on Free)" else "$minScale to $maxScale", open == "Scaling", { open = if (open == "Scaling") "" else "Scaling" }) {
+      Section("Scaling", if (selectedInstanceType == "free") "0 to 1 (fixed on Free)" else "$minScale to $maxScale", open, { open = it }) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -318,7 +231,7 @@ fun DeployScreen(
     }
 
     item {
-      Section("Volumes", if (options.volumeId.isBlank()) "None" else "1 attached", open == "Volumes", { open = if (open == "Volumes") "" else "Volumes" }) {
+      Section("Volumes", if (options.volumeId.isBlank()) "None" else "1 attached", open, { open = it }) {
         ServiceOptionsEditor(
             options = options,
           part = "volume",
@@ -338,8 +251,7 @@ fun DeployScreen(
 
     if (serviceType == "WEB") {
     item {
-      Section("Ports", "$portText · ${protocol.uppercase()}", open == "Ports", { open = if (open == "Ports") "" else "Ports" }) {
-
+      Section("Ports", "$portText · ${protocol.uppercase()}", open, { open = it }) {
         PortCards(ports, selectedInstanceType == "free") { new ->
           val first = new.first().port
           if (options.healthPort == ports.first().port) options = options.copy(healthPort = first)
@@ -353,16 +265,14 @@ fun DeployScreen(
 
     if (serviceType == "WEB") {
     item {
-      Section("Health checks", options.healthType.name, open == "Health checks", { open = if (open == "Health checks") "" else "Health checks" }) {
-
+      Section("Health checks", options.healthType.name, open, { open = it }) {
         HealthFields(options, portText) { options = it }
       }
     }
     }
 
     item {
-      Section("Service name", serviceName.ifBlank { "Required" }, open == "Service name", { open = if (open == "Service name") "" else "Service name" }) {
-
+      Section("Service name", serviceName.ifBlank { "Required" }, open, { open = it }) {
         Input("Name", serviceName) { serviceName = it }
       }
     }
@@ -390,32 +300,28 @@ fun DeployScreen(
       Button(
         onClick = {
           onDeploy(
-            state.apps.firstOrNull { it.name == serviceName.trim() }?.id,
-            serviceName.trim(),
-            serviceName,
-            serviceType,
-            sourceMode,
-            dockerImage,
-            dockerCommand,
-            gitRepo,
-            gitBranch,
-            gitBuilder,
-            gitBuildCmd,
-            gitRunCmd,
-            gitDockerfile,
-            archiveBytes,
-            starterTemplate,
-            selectedRegions.toList(),
-            selectedInstanceType,
-            minScale,
-            maxScale,
-            portText.toIntOrNull()?.coerceIn(1, 65535) ?: 8000,
-            protocol,
-            envVars.toList(),
-
-            options.copy(portList = if (serviceType == "WEB") ports else emptyList(), registrySecret = if (sourceMode == "DOCKER") options.registrySecret else "").let {
-              if (serviceType == "WEB") it else it.copy(healthType = HealthType.DEFAULT, tcpPorts = "")
-            },
+            DeployRequest(
+              serviceName = serviceName,
+              serviceType = serviceType,
+              sourceMode = sourceMode,
+              dockerImage = dockerImage,
+              gitRepo = gitRepo,
+              gitBranch = gitBranch,
+              gitBuilder = gitBuilder,
+              gitBuildCmd = gitBuildCmd,
+              gitRunCmd = gitRunCmd,
+              gitDockerfile = gitDockerfile,
+              regions = selectedRegions.toList(),
+              instanceType = selectedInstanceType,
+              minScale = minScale,
+              maxScale = maxScale,
+              port = portText.toIntOrNull()?.coerceIn(1, 65535) ?: 8000,
+              protocol = protocol,
+              envVars = envVars.toList(),
+              options = options.copy(portList = if (serviceType == "WEB") ports else emptyList(), registrySecret = if (sourceMode == "DOCKER") options.registrySecret else "").let {
+                if (serviceType == "WEB") it else it.copy(healthType = HealthType.DEFAULT, tcpPorts = "")
+              },
+            )
           )
         },
         enabled = canDeploy,
@@ -495,11 +401,12 @@ private fun ScaleStepper(
 }
 
 @Composable
-private fun Section(title: String, summary: String, expanded: Boolean, onToggle: () -> Unit, content: @Composable () -> Unit) {
+private fun Section(title: String, summary: String, openSection: String, onOpenChange: (String) -> Unit, content: @Composable () -> Unit) {
+  val expanded = openSection == title
   ConsoleCard {
    Column(modifier = Modifier.padding(horizontal = 18.dp)) {
     Row(
-      modifier = Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(vertical = 14.dp),
+      modifier = Modifier.fillMaxWidth().clickable { onOpenChange(if (expanded) "" else title) }.padding(vertical = 14.dp),
       verticalAlignment = Alignment.CenterVertically,
     ) {
       Column(modifier = Modifier.weight(1f)) {

@@ -14,10 +14,10 @@ import com.example.data.remote.HealthType
 import com.example.data.remote.HealthCheckDto
 import com.example.data.remote.RawJson
 import com.example.data.remote.normalizeRepository
+import com.example.data.remote.normalizeSubdomain
 import com.example.data.remote.splitCommandLine
 import com.example.data.remote.withValidTargets
 import com.example.data.remote.ServiceDefinitionDto
-import com.example.data.remote.TarGzPackager
 import com.example.data.security.TokenCipher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -25,7 +25,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class KoyebCoreTest {
-
   @Test
   fun shellQuoteEscapesSingleQuotesSafely() {
     assertEquals("'hello world'", RemoteFileManager.shellQuote("hello world"))
@@ -75,22 +74,6 @@ class KoyebCoreTest {
     assertEquals(1, bsdEntries.size)
     assertEquals("start.sh", bsdEntries[0].name)
     assertEquals(512L, bsdEntries[0].sizeBytes)
-  }
-
-  @Test
-  fun tarGzPackagerProducesValidGzipHeader() {
-    val archive =
-      TarGzPackager.packSingleFiles(
-        mapOf("server.js" to "console.log('ok')".toByteArray())
-      )
-    assertTrue(archive.size > 32)
-    assertEquals(0x1F.toByte(), archive[0])
-    assertEquals(0x8B.toByte(), archive[1])
-  }
-
-  @Test(expected = IllegalArgumentException::class)
-  fun tarGzPackagerRejectsNamesOverHundredBytes() {
-    TarGzPackager.packSingleFiles(mapOf("é".repeat(51) to ByteArray(0)))
   }
 
   @Test
@@ -164,5 +147,12 @@ class KoyebCoreTest {
     assertEquals(null, serviceRuleError(mounted.copy(regions = listOf("was")), listOf(disk)))
     val sleeping = web.copy(proxyPorts = listOf(ProxyPortDto(22)), scalings = listOf(ScalingDto(min = 0, max = 1)))
     assertTrue(serviceRuleError(sleeping, emptyList()) != null)
+  }
+
+  @Test
+  fun subdomainInputAcceptsHostNamesAndPastedUrls() {
+    assertEquals("my-api", normalizeSubdomain("  My-API "))
+    assertEquals("my-api", normalizeSubdomain("my-api.koyeb.app"))
+    assertEquals("my-api", normalizeSubdomain("https://my-api.koyeb.app/health"))
   }
 }

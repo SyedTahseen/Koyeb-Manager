@@ -2,7 +2,6 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -15,10 +14,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Edit
@@ -54,9 +51,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.data.local.AccountEntity
@@ -65,6 +60,7 @@ import com.example.data.local.UserPreferences
 import com.example.data.remote.AppDto
 import com.example.data.remote.DomainDto
 import com.example.data.remote.SecretDto
+import com.example.ui.components.AccountIdentity
 import com.example.ui.MainUiState
 import com.example.ui.components.ConfirmDialog
 import com.example.ui.components.ConsoleCard
@@ -166,35 +162,7 @@ private fun AccountsListPane(
       ConsoleCard(onClick = { if (!isActive) onSwitch(acc.id) }) {
         Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
           Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Box(
-              modifier =
-                Modifier
-                  .size(42.dp)
-                  .clip(CircleShape)
-                  .background(if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh),
-              contentAlignment = Alignment.Center,
-            ) {
-              Text(
-                acc.label.take(2).uppercase(),
-                fontFamily = JetBrainsMonoFontFamily,
-                fontWeight = FontWeight.Bold,
-                color = if (isActive) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-              )
-            }
-            Column(modifier = Modifier.weight(1f)) {
-              Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(acc.label, style = MaterialTheme.typography.titleMedium)
-                if (acc.orgPlan.isNotBlank()) MonoBadge(acc.orgPlan.uppercase())
-              }
-              Text(
-                listOf(acc.orgName, acc.tokenHint).filter { it.isNotBlank() }.joinToString(" • "),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-              )
-            }
-            if (isActive) {
-              Icon(Icons.Rounded.CheckCircle, contentDescription = "Active account", tint = MaterialTheme.colorScheme.primary)
-            }
+            AccountIdentity(acc, isActive, 42.dp)
           }
 
           Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

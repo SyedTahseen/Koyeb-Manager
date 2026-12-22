@@ -55,3 +55,11 @@ fun hoursAgoIso(hours: Int, now: Long = System.currentTimeMillis()): String =
   SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US)
     .apply { timeZone = TimeZone.getTimeZone("UTC") }
     .format(Date(now - hours * 3_600_000L))
+
+fun normalizeSubdomain(input: String): String =
+  input.trim()
+    .lowercase(Locale.US)
+    .removePrefix("https://")
+    .removePrefix("http://")
+    .substringBefore('/')
+    .removeSuffix(".koyeb.app")

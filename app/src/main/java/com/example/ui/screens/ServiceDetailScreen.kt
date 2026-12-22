@@ -135,8 +135,8 @@ fun ServiceDetailScreen(
   onStartLogs: (type: String, deploymentId: String?) -> Unit,
   onStopLogs: () -> Unit,
   onClearLogs: () -> Unit,
-  onOpenConsole: (serviceId: String, instanceId: String) -> Unit,
-  onOpenFiles: (serviceId: String, instanceId: String) -> Unit,
+  onOpenConsole: (instanceId: String) -> Unit,
+  onOpenFiles: (instanceId: String) -> Unit,
 ) {
   BackHandler(onBack = onBack)
 
@@ -298,8 +298,8 @@ fun ServiceDetailScreen(
         2 ->
           InstancesSubTab(
             detail = detail,
-            onOpenConsole = { instId -> onOpenConsole(svc.service.id, instId) },
-            onOpenFiles = { instId -> onOpenFiles(svc.service.id, instId) },
+            onOpenConsole = onOpenConsole,
+            onOpenFiles = onOpenFiles,
           )
         3 ->
           LogsSubTab(
@@ -853,7 +853,6 @@ private fun ScaleConfigDialog(
         val regionList = regions.split(",").map { it.trim().lowercase() }.filter { it.isNotEmpty() }.ifEmpty { listOf("fra") }
         onSave(
           definition.copy(
-
             scalings =
               definition.scalings.ifEmpty { listOf(initialScaling) }
                 .map { it.copy(min = minVal, max = maxVal).withValidTargets() },
@@ -913,7 +912,6 @@ private fun ServiceSettingsDialog(
   onDismiss: () -> Unit,
   onSave: (ServiceDefinitionDto) -> Unit,
 ) {
-
   val original = remember { definition }
   val initial = remember { ServiceOptions.from(original) }
   var options by remember { mutableStateOf(initial) }

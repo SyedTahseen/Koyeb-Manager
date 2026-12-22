@@ -1,7 +1,6 @@
 package com.example.data.remote
 
 enum class HealthType {
-
   DEFAULT,
   TCP,
   HTTP,
@@ -48,7 +47,6 @@ data class ServiceOptions(
       if (numbers.any { it.isNotBlank() && it.toLongOrNull() == null }) return "Health check timings must be whole numbers"
     }
     if (healthType != HealthType.DEFAULT) {
-      // Limits from Koyeb's health check docs. Blank keeps Koyeb's default.
       fun outside(text: String, range: LongRange) = text.toLongOrNull()?.let { it !in range } == true
       if (outside(gracePeriod, 5L..900L)) return "Grace period must be 5 to 900 seconds"
       if (outside(interval, 30L..300L)) return "Interval must be 30 to 300 seconds"

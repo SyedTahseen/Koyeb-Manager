@@ -123,6 +123,26 @@ object KoyebExecClient {
       .toString()
   }
 
+  private class ExecFrame(
+    val error: String? = null,
+    val stdout: ByteArray? = null,
+    val stderr: ByteArray? = null,
+    val exitCode: Int? = null,
+  )
+
+  private fun parseFrame(text: String, defaultError: String): ExecFrame {
+    val root = JSONObject(text)
+    root.optJSONObject("error")?.let { return ExecFrame(error = it.optString("message", defaultError)) }
+    val result = root.optJSONObject("result") ?: root
+    fun data(stream: String): ByteArray? =
+      result.optJSONObject(stream)?.optString("data")?.takeIf { it.isNotEmpty() }?.let { Base64.decode(it, Base64.DEFAULT) }
+    return ExecFrame(
+      stdout = data("stdout"),
+      stderr = data("stderr"),
+      exitCode = if (result.optBoolean("exited", false)) result.optInt("exit_code", 0) else null,
+    )
+  }
+
   suspend fun execOnce(
     token: String,
     instanceId: String,
@@ -144,22 +164,16 @@ object KoyebExecClient {
 
           override fun onMessage(webSocket: WebSocket, text: String) {
             runCatching {
-              val root = JSONObject(text)
-              val errorObj = root.optJSONObject("error")
-              if (errorObj != null) {
-                errorMessage = errorObj.optString("message", "Exec failed")
+              val frame = parseFrame(text, "Exec failed")
+              if (frame.error != null) {
+                errorMessage = frame.error
                 latch.countDown()
                 return
               }
-              val result = root.optJSONObject("result") ?: root
-              result.optJSONObject("stdout")?.optString("data")?.takeIf { it.isNotEmpty() }?.let { b64 ->
-                stdoutStream.write(Base64.decode(b64, Base64.DEFAULT))
-              }
-              result.optJSONObject("stderr")?.optString("data")?.takeIf { it.isNotEmpty() }?.let { b64 ->
-                stderrStream.write(Base64.decode(b64, Base64.DEFAULT))
-              }
-              if (result.optBoolean("exited", false)) {
-                exitCode = result.optInt("exit_code", 0)
+              frame.stdout?.let { stdoutStream.write(it) }
+              frame.stderr?.let { stderrStream.write(it) }
+              if (frame.exitCode != null) {
+                exitCode = frame.exitCode
                 latch.countDown()
               }
             }.onFailure { err ->
@@ -193,7 +207,6 @@ object KoyebExecClient {
           errorMessage = "Command timed out after ${timeoutSeconds}s"
         }
       } finally {
-
         if (!ws.close(NORMAL_CLOSURE, "done") || latch.count > 0) ws.cancel()
       }
 
@@ -225,23 +238,15 @@ object KoyebExecClient {
 
           override fun onMessage(webSocket: WebSocket, text: String) {
             runCatching {
-              val root = JSONObject(text)
-              val errorObj = root.optJSONObject("error")
-              if (errorObj != null) {
-                trySend(TerminalEvent.Error(errorObj.optString("message", "Exec error")))
+              val frame = parseFrame(text, "Exec error")
+              if (frame.error != null) {
+                trySend(TerminalEvent.Error(frame.error))
                 return
               }
-              val result = root.optJSONObject("result") ?: root
-              result.optJSONObject("stdout")?.optString("data")?.takeIf { it.isNotEmpty() }?.let { b64 ->
-                val decoded = String(Base64.decode(b64, Base64.DEFAULT), Charsets.UTF_8)
-                trySend(TerminalEvent.Stdout(stripAnsiControls(decoded)))
-              }
-              result.optJSONObject("stderr")?.optString("data")?.takeIf { it.isNotEmpty() }?.let { b64 ->
-                val decoded = String(Base64.decode(b64, Base64.DEFAULT), Charsets.UTF_8)
-                trySend(TerminalEvent.Stderr(stripAnsiControls(decoded)))
-              }
-              if (result.optBoolean("exited", false)) {
-                trySend(TerminalEvent.Exited(result.optInt("exit_code", 0)))
+              frame.stdout?.let { trySend(TerminalEvent.Stdout(stripAnsiControls(String(it, Charsets.UTF_8)))) }
+              frame.stderr?.let { trySend(TerminalEvent.Stderr(stripAnsiControls(String(it, Charsets.UTF_8)))) }
+              if (frame.exitCode != null) {
+                trySend(TerminalEvent.Exited(frame.exitCode))
                 closedFlag.set(true)
                 close()
               }

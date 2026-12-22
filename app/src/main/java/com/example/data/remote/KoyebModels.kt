@@ -14,7 +14,6 @@ data class OrganizationDto(
   val name: String = "",
   val plan: String = "",
   val status: String = "",
-  @param:Json(name = "address_1") val address1: String = "",
 )
 
 @JsonClass(generateAdapter = true)
@@ -54,6 +53,16 @@ data class CreateAppRequest(
 )
 
 @JsonClass(generateAdapter = true)
+data class UpdateAppRequest(
+  val name: String,
+)
+
+@JsonClass(generateAdapter = true)
+data class UpdateDomainRequest(
+  val subdomain: String,
+)
+
+@JsonClass(generateAdapter = true)
 data class ServicesListResponse(
   val services: List<ServiceDto> = emptyList(),
   val limit: Int = 0,
@@ -75,42 +84,9 @@ data class ServiceDto(
   val status: String = "",
   @param:Json(name = "active_deployment_id") val activeDeploymentId: String = "",
   @param:Json(name = "latest_deployment_id") val latestDeploymentId: String = "",
-  @param:Json(name = "last_provisioned_deployment_id") val lastProvisionedDeploymentId: String = "",
   @param:Json(name = "created_at") val createdAt: String = "",
   @param:Json(name = "updated_at") val updatedAt: String = "",
-  @param:Json(name = "paused_at") val pausedAt: String? = null,
-  @param:Json(name = "resumed_at") val resumedAt: String? = null,
   val messages: List<String> = emptyList(),
-  val state: ServiceStateDto? = null,
-)
-
-@JsonClass(generateAdapter = true)
-data class ServiceStateDto(
-  @param:Json(name = "desired_deployment") val desiredDeployment: DesiredDeploymentDto? = null,
-  @param:Json(name = "auto_release") val autoRelease: AutoReleaseDto? = null,
-)
-
-@JsonClass(generateAdapter = true)
-data class DesiredDeploymentDto(
-  val groups: List<DeploymentGroupDto> = emptyList(),
-)
-
-@JsonClass(generateAdapter = true)
-data class DeploymentGroupDto(
-  val name: String = "",
-  @param:Json(name = "deployment_ids") val deploymentIds: List<String> = emptyList(),
-)
-
-@JsonClass(generateAdapter = true)
-data class AutoReleaseDto(
-  val groups: List<AutoReleaseGroupDto> = emptyList(),
-)
-
-@JsonClass(generateAdapter = true)
-data class AutoReleaseGroupDto(
-  val name: String = "",
-  @param:Json(name = "repository") val repository: String = "",
-  @param:Json(name = "branch") val branch: String = "",
 )
 
 @JsonClass(generateAdapter = true)
@@ -182,7 +158,6 @@ data class EnvVarDto(
 
 @JsonClass(generateAdapter = true)
 data class ScalingDto(
-
   val min: Int = 0,
   val max: Int = 0,
   val scopes: List<String>? = null,
@@ -269,9 +244,6 @@ data class DeploymentDto(
   val metadata: DeploymentMetadataDto? = null,
   @param:Json(name = "created_at") val createdAt: String = "",
   @param:Json(name = "updated_at") val updatedAt: String = "",
-  @param:Json(name = "started_at") val startedAt: String? = null,
-  @param:Json(name = "finished_at") val finishedAt: String? = null,
-  @param:Json(name = "provisioning_info") val provisioningInfo: ProvisioningInfoDto? = null,
 )
 
 @JsonClass(generateAdapter = true)
@@ -283,7 +255,6 @@ data class DeploymentMetadataDto(
 @JsonClass(generateAdapter = true)
 data class DeploymentTriggerDto(
   val type: String = "",
-  val actor: String = "",
   val git: GitTriggerDto? = null,
 )
 
@@ -293,18 +264,6 @@ data class GitTriggerDto(
   val branch: String = "",
   val sha: String = "",
   val message: String = "",
-)
-
-@JsonClass(generateAdapter = true)
-data class ProvisioningInfoDto(
-  val stages: List<ProvisioningStageDto> = emptyList(),
-)
-
-@JsonClass(generateAdapter = true)
-data class ProvisioningStageDto(
-  val name: String = "",
-  val status: String = "",
-  val messages: List<String> = emptyList(),
 )
 
 @JsonClass(generateAdapter = true)
@@ -319,7 +278,6 @@ data class InstancesListResponse(
 data class InstanceDto(
   val id: String = "",
   @param:Json(name = "service_id") val serviceId: String = "",
-  @param:Json(name = "regional_deployment_id") val regionalDeploymentId: String = "",
   @param:Json(name = "allocation_id") val allocationId: String = "",
   val region: String = "",
   val datacenter: String = "",
@@ -327,7 +285,6 @@ data class InstanceDto(
   val messages: List<String> = emptyList(),
   @param:Json(name = "created_at") val createdAt: String = "",
   @param:Json(name = "updated_at") val updatedAt: String = "",
-  @param:Json(name = "xyz_deployment_name") val xyzDeploymentName: String = "",
 )
 
 @JsonClass(generateAdapter = true)
@@ -382,7 +339,6 @@ data class DomainDto(
   val type: String = "",
   val status: String = "",
   @param:Json(name = "app_id") val appId: String = "",
-  @param:Json(name = "deployment_group") val deploymentGroup: String = "",
   val messages: List<String> = emptyList(),
   @param:Json(name = "intended_cname") val intendedCname: String = "",
   @param:Json(name = "created_at") val createdAt: String = "",
@@ -406,9 +362,7 @@ data class RegionDto(
   val id: String = "",
   val name: String = "",
   val domain: String = "",
-  @param:Json(name = "first_deploy_enabled") val firstDeployEnabled: Boolean = true,
   val status: String = "",
-  val scope: String = "",
 )
 
 @JsonClass(generateAdapter = true)
@@ -431,24 +385,6 @@ data class InstanceTypeDto(
 )
 
 @JsonClass(generateAdapter = true)
-data class CreateArchiveRequest(
-  val size: Long,
-)
-
-@JsonClass(generateAdapter = true)
-data class CreateArchiveResponse(
-  val archive: ArchiveDto? = null,
-)
-
-@JsonClass(generateAdapter = true)
-data class ArchiveDto(
-  val id: String = "",
-  @param:Json(name = "upload_url") val uploadUrl: String = "",
-  @param:Json(name = "upload_headers") val uploadHeaders: RawJson? = null,
-  val size: String = "",
-)
-
-@JsonClass(generateAdapter = true)
 data class LogsQueryResponse(
   val data: List<LogEntryDto> = emptyList(),
 )
@@ -463,7 +399,6 @@ data class LogEntryDto(
 @JsonClass(generateAdapter = true)
 data class LogLabelsDto(
   val stream: String = "",
-  val level: String = "",
   @param:Json(name = "instance_id") val instanceId: String = "",
   @param:Json(name = "region") val region: String = "",
   @param:Json(name = "service_id") val serviceId: String = "",
@@ -564,7 +499,6 @@ data class RepositoryDto(
   val name: String = "",
   val url: String = "",
   @param:Json(name = "default_branch") val defaultBranch: String = "",
-  @param:Json(name = "is_private") val isPrivate: Boolean = false,
 )
 
 @JsonClass(generateAdapter = true)

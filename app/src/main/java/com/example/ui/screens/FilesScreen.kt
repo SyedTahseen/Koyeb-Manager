@@ -80,6 +80,7 @@ import com.example.data.repository.EnrichedService
 import com.example.ui.FileSortMode
 import com.example.ui.FilesUiState
 import com.example.ui.OpenFileEditorState
+import com.example.ui.components.TargetSelector
 import com.example.ui.components.ConfirmDialog
 import com.example.ui.components.ConsoleCard
 import com.example.ui.components.MonoBadge
@@ -95,7 +96,7 @@ fun FilesScreen(
   state: FilesUiState,
   showHidden: Boolean,
   onToggleHidden: (Boolean) -> Unit,
-  onSelectTarget: (serviceId: String, instanceId: String) -> Unit,
+  onSelectTarget: (instanceId: String) -> Unit,
   onNavigate: (String) -> Unit,
   onRefresh: () -> Unit,
   onSortChange: (FileSortMode) -> Unit,
@@ -131,7 +132,6 @@ fun FilesScreen(
   }
 
   val context = LocalContext.current
-  var targetMenuOpen by remember { mutableStateOf(false) }
   var sortMenuOpen by remember { mutableStateOf(false) }
   var showCreateFolderDialog by remember { mutableStateOf(false) }
   var showCreateFileDialog by remember { mutableStateOf(false) }
@@ -193,36 +193,12 @@ fun FilesScreen(
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-      Box(modifier = Modifier.weight(1f)) {
-        Surface(
-          onClick = { if (targets.isNotEmpty()) targetMenuOpen = true },
-          shape = MaterialTheme.shapes.medium,
-          color = MaterialTheme.colorScheme.surface,
-          border = BorderStroke(1.dp, KoyebThemeExtras.status.border),
-          modifier = Modifier.fillMaxWidth(),
-        ) {
-          Text(
-            text = activeLabel,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
-          )
-        }
-        DropdownMenu(expanded = targetMenuOpen, onDismissRequest = { targetMenuOpen = false }) {
-          targets.forEach { target ->
-            val (svc, inst) = target
-            DropdownMenuItem(
-              text = { Text(target.label, fontFamily = JetBrainsMonoFontFamily, fontSize = 12.sp) },
-              onClick = {
-                targetMenuOpen = false
-                onSelectTarget(svc.service.id, inst.id)
-              },
-            )
-          }
-        }
-      }
+      TargetSelector(
+        targets = targets,
+        activeLabel = activeLabel,
+        onSelect = onSelectTarget,
+        modifier = Modifier.weight(1f),
+      )
 
       IconButton(onClick = onRefresh, enabled = state.selectedInstanceId != null) {
         Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.cd_refresh))
@@ -298,7 +274,6 @@ fun FilesScreen(
           }
         }
       }
-
     }
 
     if (state.isLoading || state.isBusy) {
