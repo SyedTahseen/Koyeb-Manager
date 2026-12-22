@@ -7,6 +7,7 @@ import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.PATCH
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
 
@@ -49,7 +50,7 @@ interface KoyebApiService {
     @Body request: CreateServiceRequest,
   ): Response<ServiceResponse>
 
-  @PATCH("v1/services/{id}")
+  @PUT("v1/services/{id}")
   suspend fun updateService(
     @Header("Authorization") auth: String,
     @Path("id") id: String,
@@ -115,6 +116,7 @@ interface KoyebApiService {
   suspend fun listSecrets(
     @Header("Authorization") auth: String,
     @Query("limit") limit: Int = 100,
+    @Query("offset") offset: Int = 0,
   ): Response<SecretsListResponse>
 
   @POST("v1/secrets")
@@ -140,6 +142,7 @@ interface KoyebApiService {
   suspend fun listDomains(
     @Header("Authorization") auth: String,
     @Query("limit") limit: Int = 100,
+    @Query("offset") offset: Int = 0,
   ): Response<DomainsListResponse>
 
   @POST("v1/domains")
@@ -163,11 +166,13 @@ interface KoyebApiService {
   @GET("v1/catalog/regions")
   suspend fun listRegions(
     @Header("Authorization") auth: String,
+    @Query("limit") limit: Int = 100,
   ): Response<RegionsListResponse>
 
-  @GET("v1/catalog/instance-types")
+  @GET("v1/catalog/instances")
   suspend fun listInstanceTypes(
     @Header("Authorization") auth: String,
+    @Query("limit") limit: Int = 100,
   ): Response<InstanceTypesListResponse>
 
   @POST("v1/archives")
@@ -184,5 +189,6 @@ interface KoyebApiService {
     @Query("type") type: String = "runtime",
     @Query("limit") limit: Int = 200,
     @Query("order") order: String = "desc",
+    @Query("start") start: String? = null,
   ): Response<LogsQueryResponse>
 }

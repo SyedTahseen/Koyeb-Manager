@@ -89,6 +89,7 @@ import com.example.data.remote.InstanceTypeScopeDto
 import com.example.data.remote.ScalingDto
 import com.example.data.remote.SecretDto
 import com.example.data.remote.ServiceDefinitionDto
+import com.example.data.remote.withValidTargets
 import com.example.ui.LogsUiState
 import com.example.ui.ServiceDetailState
 import com.example.ui.components.ConfirmDialog
@@ -302,8 +303,14 @@ fun ServiceDetailScreen(
     )
   }
 
+  // Edit the newest configuration, not the running one, so a pending change is not reverted.
+  val latestDefinition =
+    detail.deployments.firstOrNull { it.id == svc.service.latestDeploymentId }?.definition
+      ?: detail.deployments.firstOrNull()?.definition
+      ?: svc.activeDeployment?.definition
+
   if (showScaleDialog) {
-    svc.activeDeployment?.definition?.let { def ->
+    latestDefinition?.let { def ->
       ScaleConfigDialog(
         definition = def,
         onDismiss = { showScaleDialog = false },
@@ -315,7 +322,7 @@ fun ServiceDetailScreen(
   }
 
   if (showEnvEditor) {
-    svc.activeDeployment?.definition?.let { def ->
+    latestDefinition?.let { def ->
       EnvEditorDialog(
         definition = def,
         secrets = secrets,
@@ -496,7 +503,7 @@ private fun DeploymentsSubTab(
     } else {
       items(detail.deployments, key = { it.id }) { dep ->
         val st = dep.status.uppercase()
-        val cancellable = st.contains("PENDING") || st.contains("PROVISION") || st.contains("BUILD") || st.contains("STARTING")
+        val cancellable = st in setOf("PENDING", "PROVISIONING", "SCHEDULED", "ALLOCATING", "STARTING")
         ConsoleCard {
           Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
@@ -801,7 +808,10 @@ private fun ScaleConfigDialog(
         val regionList = regions.split(",").map { it.trim().lowercase() }.filter { it.isNotEmpty() }.ifEmpty { listOf("fra") }
         onSave(
           definition.copy(
-            scalings = listOf(initialScaling.copy(min = minVal, max = maxVal)),
+            // Keep per-region entries: apply the new range to each of them.
+            scalings =
+              definition.scalings.ifEmpty { listOf(initialScaling) }
+                .map { it.copy(min = minVal, max = maxVal).withValidTargets() },
             instanceTypes =
               listOf(
                 (definition.instanceTypes.firstOrNull() ?: InstanceTypeScopeDto())
@@ -824,7 +834,9 @@ private fun EnvEditorDialog(
   onSave: (ServiceDefinitionDto) -> Unit,
 ) {
   val items = remember {
-    mutableStateListOf<EnvVarDto>().apply { addAll(definition.env.orEmpty()) }
+    mutableStateListOf<EnvVarDto>().apply {
+      addAll(definition.env.orEmpty().map { it.copy(secret = it.secret?.takeIf(String::isNotBlank)) })
+    }
   }
 
   AlertDialog(

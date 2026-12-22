@@ -42,7 +42,11 @@ object KoyebHttpClient {
 
   fun bearer(token: String): String = "Bearer ${token.trim()}"
 
-  suspend fun uploadArchiveBytes(uploadUrl: String, bytes: ByteArray): Result<Unit> =
+  suspend fun uploadArchiveBytes(
+    uploadUrl: String,
+    bytes: ByteArray,
+    uploadHeaders: Map<String, String> = emptyMap(),
+  ): Result<Unit> =
     withContext(Dispatchers.IO) {
       runCatching {
         val parsed = uploadUrl.toHttpUrlOrNull()
@@ -52,6 +56,9 @@ object KoyebHttpClient {
           Request.Builder()
             .url(parsed)
             .put(bytes.toRequestBody("application/octet-stream".toMediaType()))
+            // The signed storage URL requires this header; Koyeb's CLI sends the same one.
+            .header("x-goog-content-length-range", "${bytes.size},${bytes.size}")
+            .apply { uploadHeaders.forEach { (name, value) -> header(name, value) } }
             .build()
         okHttpClient.newCall(request).execute().use { response ->
           if (!response.isSuccessful) {

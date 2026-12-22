@@ -34,6 +34,10 @@ import com.example.data.remote.RouteDto
 import com.example.data.remote.ScalingDto
 import com.example.data.remote.SecretDto
 import com.example.data.remote.ServiceDefinitionDto
+import com.example.data.remote.hoursAgoIso
+import com.example.data.remote.normalizeRepository
+import com.example.data.remote.splitCommandLine
+import com.example.data.remote.withValidTargets
 import com.example.data.remote.TarGzPackager
 import com.example.data.remote.TerminalEvent
 import com.example.data.repository.EnrichedService
@@ -609,21 +613,30 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
             type = serviceType,
             regions = regions.ifEmpty { listOf("fra") },
             instanceTypes = listOf(InstanceTypeScopeDto(type = instanceType.ifBlank { "nano" })),
-            scalings = listOf(ScalingDto(min = minScale.coerceAtLeast(0), max = maxScale.coerceAtLeast(1))),
+            scalings =
+              listOf(
+                // Workers cannot scale to zero: nothing would ever wake them.
+                (if (serviceType == "WEB") minScale.coerceAtLeast(0) else minScale.coerceAtLeast(1)).let { min ->
+                  ScalingDto(min = min, max = maxScale.coerceAtLeast(min.coerceAtLeast(1))).withValidTargets()
+                }
+              ),
             ports = if (serviceType == "WEB") listOf(PortDto(port = port, protocol = protocol)) else null,
-            routes = if (serviceType == "WEB" && protocol == "http") listOf(RouteDto(port = port, path = "/")) else null,
+            routes = if (serviceType == "WEB" && protocol != "tcp") listOf(RouteDto(port = port, path = "/")) else null,
             env = cleanEnv,
             docker =
               if (sourceMode == "DOCKER") {
+                // Koyeb takes the executable and its arguments as separate fields.
+                val words = splitCommandLine(dockerCommand)
                 DockerSourceDto(
                   image = dockerImage.trim(),
-                  command = dockerCommand.trim().takeIf { it.isNotEmpty() },
+                  command = words.firstOrNull(),
+                  args = words.drop(1).ifEmpty { null },
                 )
               } else null,
             git =
               if (sourceMode == "GIT") {
                 GitSourceDto(
-                  repository = gitRepo.trim().removePrefix("https://").removePrefix("http://"),
+                  repository = normalizeRepository(gitRepo),
                   branch = gitBranch.trim().ifEmpty { "main" },
                   buildpack =
                     if (gitBuilder == "buildpack") {
@@ -682,6 +695,8 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
               HTTPServer(('0.0.0.0', port), Handler).serve_forever()
               """.trimIndent().toByteArray(),
             "Procfile" to "web: python3 main.py\n".toByteArray(),
+            // The Python buildpack only detects projects that declare dependencies.
+            "requirements.txt" to ByteArray(0),
           )
         else ->
           mapOf(
@@ -744,7 +759,12 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
     logJob =
       viewModelScope.launch {
         val history = mutableSetOf<Triple<String, String, String>>()
-        repository.queryHistoricalLogs(token, serviceId, deploymentId, type, limit = 100).onSuccess { hist ->
+        // Without a start time Koyeb only returns the last 15 minutes, which hides older builds.
+        val deployments = _uiState.value.serviceDetail?.deployments.orEmpty()
+        val shown = deploymentId?.let { id -> deployments.firstOrNull { it.id == id } }
+          ?: deployments.firstOrNull()?.takeIf { type == "build" }
+        val since = shown?.createdAt?.takeIf { it.isNotBlank() } ?: hoursAgoIso(24)
+        repository.queryHistoricalLogs(token, serviceId, deploymentId, type, limit = 100, start = since).onSuccess { hist ->
           hist.forEach { history.add(Triple(it.timestamp, it.instanceId, it.message)) }
           _logsState.update { it.copy(lines = hist) }
         }

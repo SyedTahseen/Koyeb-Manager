@@ -47,6 +47,7 @@ object KoyebExecClient {
   class ExecSession internal constructor(
     private val webSocket: WebSocket,
     private val instanceId: String,
+    private val command: List<String>,
     private val closedFlag: AtomicBoolean,
   ) {
     fun sendInput(text: String): Boolean {
@@ -67,6 +68,7 @@ object KoyebExecClient {
           put(
             "body",
             JSONObject().apply {
+              put("command", JSONArray(command))
               put("stdin", JSONObject().put("data", encoded))
             },
           )
@@ -100,6 +102,8 @@ object KoyebExecClient {
     val body =
       JSONObject().apply {
         put("command", JSONArray(command))
+        // Koyeb allocates a TTY unless told not to, which would merge stderr into stdout.
+        put("disable_tty", !tty)
         if (tty) {
           put(
             "tty_size",
@@ -213,7 +217,7 @@ object KoyebExecClient {
       val listener =
         object : WebSocketListener() {
           override fun onOpen(webSocket: WebSocket, response: Response) {
-            val session = ExecSession(webSocket, instanceId, closedFlag)
+            val session = ExecSession(webSocket, instanceId, shellCommand, closedFlag)
             onSessionReady(session)
             webSocket.send(buildStartFrame(instanceId, shellCommand, tty = true))
             trySend(TerminalEvent.Connected)

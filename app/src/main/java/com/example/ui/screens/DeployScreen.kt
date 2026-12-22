@@ -147,7 +147,10 @@ fun DeployScreen(
 
   val availableRegions =
     remember(state.regions) {
-      state.regions.map { it.id to it.name }.ifEmpty {
+      state.regions
+        .filter { it.status.isBlank() || it.status.equals("AVAILABLE", true) }
+        .map { it.id to it.name }
+        .ifEmpty {
         listOf(
           "fra" to "Frankfurt",
           "was" to "Washington, D.C.",
@@ -163,7 +166,6 @@ fun DeployScreen(
   val availableInstanceTypes =
     remember(state.instanceTypes) {
       state.instanceTypes.filter { it.status.isBlank() || it.status.equals("AVAILABLE", true) }
-        .take(8)
         .map { it.id to (it.displayName.ifBlank { it.id }) }
         .ifEmpty {
           listOf(

@@ -1,7 +1,5 @@
 package com.example.data.remote
 
-import java.io.BufferedReader
-import java.io.InputStreamReader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.awaitClose
@@ -11,6 +9,9 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flowOn
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
 import org.json.JSONObject
 
 data class LogLine(
@@ -52,58 +53,44 @@ object KoyebLogsClient {
         urlBuilder.addQueryParameter("service_id", serviceId)
       }
 
+      // Same transport and auth as Koyeb's CLI: a WebSocket, one JSON message per log line.
       val request =
         Request.Builder()
           .url(urlBuilder.build())
           .header("Authorization", KoyebHttpClient.bearer(token))
-          .header("Accept", "application/json, text/event-stream")
+          .header("Sec-WebSocket-Protocol", "Bearer, ${token.trim()}")
           .build()
 
-      val call = KoyebHttpClient.streamingOkHttpClient.newCall(request)
-      val thread =
-        Thread {
-          try {
-            call.execute().use { response ->
-              if (!response.isSuccessful) {
-                trySend(LogStreamState.Error("Log stream error (HTTP ${response.code})"))
-                close()
-                return@use
-              }
-              trySend(LogStreamState.Connected)
-              val body = response.body ?: run {
-                trySend(LogStreamState.Closed)
-                close()
-                return@use
-              }
-              val reader = BufferedReader(InputStreamReader(body.byteStream(), Charsets.UTF_8))
-              var seq = 0L
-              while (!Thread.currentThread().isInterrupted) {
-                val rawLine = reader.readLine() ?: break
-                val trimmed = rawLine.trim()
-                if (trimmed.isEmpty() || trimmed.startsWith(":")) continue
-                val jsonPayload = if (trimmed.startsWith("data:")) trimmed.removePrefix("data:").trim() else trimmed
-                val parsed = parseLogLine(jsonPayload, seq++)
-                if (parsed != null) {
-                  trySend(LogStreamState.Line(parsed))
-                }
-              }
-              trySend(LogStreamState.Closed)
-            }
-          } catch (e: Exception) {
-            if (!Thread.currentThread().isInterrupted) {
-              trySend(LogStreamState.Error(e.message ?: "Log stream disconnected"))
-            }
-          } finally {
+      var seq = 0L
+      val listener =
+        object : WebSocketListener() {
+          override fun onOpen(webSocket: WebSocket, response: Response) {
+            trySend(LogStreamState.Connected)
+          }
+
+          override fun onMessage(webSocket: WebSocket, text: String) {
+            parseLogLine(text.trim(), seq++)?.let { trySend(LogStreamState.Line(it)) }
+          }
+
+          override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+            val detail = response?.code?.let { "HTTP $it" } ?: t.message ?: "disconnected"
+            trySend(LogStreamState.Error("Log stream error ($detail)"))
+            close()
+          }
+
+          override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+            webSocket.close(1000, null)
+          }
+
+          override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+            trySend(LogStreamState.Closed)
             close()
           }
         }
-      thread.isDaemon = true
-      thread.start()
 
-      awaitClose {
-        thread.interrupt()
-        call.cancel()
-      }
+      val socket = KoyebHttpClient.streamingOkHttpClient.newWebSocket(request, listener)
+
+      awaitClose { socket.cancel() }
     }.buffer(Channel.UNLIMITED).flowOn(Dispatchers.IO)
 
   private fun parseLogLine(payload: String, seq: Long): LogLine? {

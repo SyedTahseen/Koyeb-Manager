@@ -2,6 +2,10 @@ package com.example
 
 import com.example.data.remote.KoyebHttpClient
 import com.example.data.remote.RemoteFileManager
+import com.example.data.remote.ScalingDto
+import com.example.data.remote.normalizeRepository
+import com.example.data.remote.splitCommandLine
+import com.example.data.remote.withValidTargets
 import com.example.data.remote.ServiceDefinitionDto
 import com.example.data.remote.TarGzPackager
 import com.example.data.security.TokenCipher
@@ -94,5 +98,24 @@ class KoyebCoreTest {
   fun tokenMaskHintRedactsMiddleSecret() {
     assertEquals("kyb_••••9999", TokenCipher.maskHint("kyb_1234567890_9999"))
     assertEquals("••••ab", TokenCipher.maskHint("1234ab"))
+  }
+
+  @Test
+  fun commandLineKeepsQuotedArgumentsTogether() {
+    assertEquals(listOf("/bin/sh", "-c", "node server.js"), splitCommandLine("/bin/sh -c 'node server.js'"))
+    assertEquals(emptyList<String>(), splitCommandLine("   "))
+  }
+
+  @Test
+  fun repositoryIsNormalizedForKoyeb() {
+    assertEquals("github.com/me/app", normalizeRepository("https://github.com/me/app.git"))
+    assertEquals("github.com/me/app", normalizeRepository("me/app"))
+  }
+
+  @Test
+  fun scalingTargetsMatchTheRange() {
+    assertEquals(null, ScalingDto(min = 2, max = 2, targets = "[{}]").withValidTargets().targets)
+    assertTrue(ScalingDto(min = 1, max = 3).withValidTargets().targets!!.contains("average_cpu"))
+    assertEquals(null, ScalingDto(min = 0, max = 1).withValidTargets().targets)
   }
 }

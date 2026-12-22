@@ -137,10 +137,10 @@ data class ServiceDefinitionDto(
   val routes: List<RouteDto>? = null,
   val ports: List<PortDto>? = null,
   val env: List<EnvVarDto>? = null,
-  val regions: List<String> = listOf("fra"),
-  val scalings: List<ScalingDto> = listOf(ScalingDto(min = 1, max = 1)),
-  @param:Json(name = "instance_types") val instanceTypes: List<InstanceTypeScopeDto> =
-    listOf(InstanceTypeScopeDto(type = "nano")),
+  // No invented defaults: whatever Koyeb did not send must not be written back on update.
+  val regions: List<String> = emptyList(),
+  val scalings: List<ScalingDto> = emptyList(),
+  @param:Json(name = "instance_types") val instanceTypes: List<InstanceTypeScopeDto> = emptyList(),
   val docker: DockerSourceDto? = null,
   val git: GitSourceDto? = null,
   val archive: ArchiveSourceDto? = null,
@@ -152,6 +152,11 @@ data class ServiceDefinitionDto(
   @param:Json(name = "skip_cache") @RawJson val skipCache: String? = null,
   @RawJson val mesh: String? = null,
   @RawJson val database: String? = null,
+  @param:Json(name = "network_policy") @RawJson val networkPolicy: String? = null,
+  @param:Json(name = "kill_timeout_secs") @RawJson val killTimeoutSecs: String? = null,
+  @param:Json(name = "container_runtime") val containerRuntime: String? = null,
+  @param:Json(name = "image_volumes") @RawJson val imageVolumes: String? = null,
+  @RawJson val model: String? = null,
 )
 
 @JsonClass(generateAdapter = true)
@@ -177,8 +182,9 @@ data class EnvVarDto(
 
 @JsonClass(generateAdapter = true)
 data class ScalingDto(
-  val min: Int = 1,
-  val max: Int = 1,
+  // Koyeb may omit zero values, so a missing "min" means scale-to-zero, not 1.
+  val min: Int = 0,
+  val max: Int = 0,
   val scopes: List<String>? = null,
   @RawJson val targets: String? = null,
 )
@@ -202,8 +208,13 @@ data class DockerSourceDto(
 @JsonClass(generateAdapter = true)
 data class GitSourceDto(
   val repository: String = "",
-  val branch: String = "main",
+  val branch: String? = null,
+  val tag: String? = null,
   val sha: String? = null,
+  @param:Json(name = "build_command") val buildCommand: String? = null,
+  @param:Json(name = "run_command") val runCommand: String? = null,
+  @param:Json(name = "credential_source") val credentialSource: String? = null,
+  @param:Json(name = "skip_submodules") val skipSubmodules: Boolean? = null,
   @param:Json(name = "no_deploy_on_push") val noDeployOnPush: Boolean? = null,
   val workdir: String? = null,
   val buildpack: GitBuildpackDto? = null,
@@ -401,7 +412,7 @@ data class RegionDto(
 
 @JsonClass(generateAdapter = true)
 data class InstanceTypesListResponse(
-  @param:Json(name = "instance_types") val instanceTypes: List<InstanceTypeDto> = emptyList(),
+  @param:Json(name = "instances") val instanceTypes: List<InstanceTypeDto> = emptyList(),
 )
 
 @JsonClass(generateAdapter = true)
@@ -412,7 +423,6 @@ data class InstanceTypeDto(
   val vcpu: Double = 0.0,
   val memory: String = "",
   val disk: String = "",
-  val gpu: Int = 0,
   @param:Json(name = "price_hourly") val priceHourly: String = "",
   @param:Json(name = "price_monthly") val priceMonthly: String = "",
   val regions: List<String> = emptyList(),
@@ -433,6 +443,7 @@ data class CreateArchiveResponse(
 data class ArchiveDto(
   val id: String = "",
   @param:Json(name = "upload_url") val uploadUrl: String = "",
+  @param:Json(name = "upload_headers") @RawJson val uploadHeaders: String? = null,
   val size: String = "",
 )
 

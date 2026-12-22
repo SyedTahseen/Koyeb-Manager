@@ -60,7 +60,7 @@ data class EnrichedService(
       return when {
         def.docker?.image?.isNotBlank() == true -> def.docker.image
         def.git?.repository?.isNotBlank() == true ->
-          "${def.git.repository.removePrefix("github.com/")} @ ${def.git.branch}"
+          "${def.git.repository.removePrefix("github.com/")} @ ${def.git.branch ?: def.git.tag.orEmpty()}"
         def.archive?.id?.isNotBlank() == true -> "Archive ${def.archive.id.take(8)}"
         else -> service.type.ifBlank { "WEB" }
       }
@@ -176,12 +176,12 @@ class KoyebRepository(
       val auth = KoyebHttpClient.bearer(token)
       coroutineScope {
         // Apps and services are required; the rest degrade to empty lists.
-        val appsCall = async { api.listApps(auth).bodyOrThrow().apps }
-        val servicesCall = async { api.listServices(auth).bodyOrThrow().services }
+        val appsCall = async { allPages { api.listApps(auth, offset = it).bodyOrThrow().apps } }
+        val servicesCall = async { allPages { api.listServices(auth, offset = it).bodyOrThrow().services } }
         val deploymentsCall = async { optional("deployments") { api.listDeployments(auth, limit = 100).bodyOrThrow().deployments } }
-        val instancesCall = async { optional("instances") { api.listInstances(auth, limit = 100).bodyOrThrow().instances } }
-        val secretsCall = async { optional("secrets") { api.listSecrets(auth).bodyOrThrow().secrets } }
-        val domainsCall = async { optional("domains") { api.listDomains(auth).bodyOrThrow().domains } }
+        val instancesCall = async { optional("instances") { api.listInstances(auth, statuses = LIVE_INSTANCE_STATUSES, limit = 100).bodyOrThrow().instances } }
+        val secretsCall = async { optional("secrets") { allPages { api.listSecrets(auth, offset = it).bodyOrThrow().secrets } } }
+        val domainsCall = async { optional("domains") { allPages { api.listDomains(auth, offset = it).bodyOrThrow().domains } } }
         val regionsCall = async { optional("regions") { api.listRegions(auth).bodyOrThrow().regions } }
         val typesCall = async { optional("instance types") { api.listInstanceTypes(auth).bodyOrThrow().instanceTypes } }
 
@@ -230,7 +230,12 @@ class KoyebRepository(
 
   suspend fun fetchServiceInstances(token: String, serviceId: String): Result<List<InstanceDto>> =
     executeCall {
-      api.listInstances(KoyebHttpClient.bearer(token), serviceId = serviceId, limit = 40).bodyOrThrow().instances
+      api.listInstances(
+        KoyebHttpClient.bearer(token),
+        serviceId = serviceId,
+        statuses = LIVE_INSTANCE_STATUSES,
+        limit = 40,
+      ).bodyOrThrow().instances
     }
 
   suspend fun fetchServiceUsage(token: String, serviceId: String, instanceType: String): Result<ServiceUsage> =
@@ -290,7 +295,12 @@ class KoyebRepository(
         api.createArchive(KoyebHttpClient.bearer(token), request).bodyOrThrow().archive
           ?: error("Missing archive metadata from Koyeb")
       check(archive.uploadUrl.isNotBlank()) { "Missing upload URL from Koyeb" }
-      KoyebHttpClient.uploadArchiveBytes(archive.uploadUrl, tarGzBytes).getOrThrow()
+      val headers =
+        archive.uploadHeaders?.let { raw ->
+          val obj = JSONObject(raw)
+          obj.keys().asSequence().associateWith { obj.getString(it) }
+        }.orEmpty()
+      KoyebHttpClient.uploadArchiveBytes(archive.uploadUrl, tarGzBytes, headers).getOrThrow()
       archive.id
     }
 
@@ -318,16 +328,21 @@ class KoyebRepository(
     deploymentId: String? = null,
     type: String = "runtime",
     limit: Int = 200,
+    start: String? = null,
   ): Result<List<LogLine>> =
     executeCall {
-      val logs =
+      suspend fun query(from: String?) =
         api.queryLogs(
           auth = KoyebHttpClient.bearer(token),
           serviceId = if (deploymentId.isNullOrBlank()) serviceId else null,
           deploymentId = deploymentId,
           type = type,
           limit = limit,
-        ).bodyOrThrow().data
+          start = from,
+        )
+      // An older start can exceed the plan's log retention; fall back to Koyeb's default window.
+      val first = query(start)
+      val logs = (if (!first.isSuccessful && start != null) query(null) else first).bodyOrThrow().data
       logs.reversed().mapIndexed { idx, dto ->
         LogLine(
           id = "hist-$idx-${dto.createdAt}-${dto.msg.hashCode()}",
@@ -366,6 +381,15 @@ class KoyebRepository(
       emptyList()
     }
 
+  private suspend fun <T> allPages(fetch: suspend (offset: Int) -> List<T>): List<T> {
+    val all = mutableListOf<T>()
+    do {
+      val page = fetch(all.size)
+      all += page
+    } while (page.size == PAGE_SIZE && all.size < MAX_ITEMS)
+    return all
+  }
+
   private fun <T> Response<T>.bodyOrThrow(): T {
     if (!isSuccessful) error(parseError(this))
     return body() ?: error("Koyeb returned an empty response")
@@ -394,5 +418,9 @@ class KoyebRepository(
 
   private companion object {
     const val TAG = "KoyebRepository"
+    const val PAGE_SIZE = 100
+    const val MAX_ITEMS = 1000
+    // Without this filter Koyeb also returns stopped instances from old deployments.
+    val LIVE_INSTANCE_STATUSES = listOf("ALLOCATING", "STARTING", "HEALTHY", "UNHEALTHY", "STOPPING", "SLEEPING")
   }
 }

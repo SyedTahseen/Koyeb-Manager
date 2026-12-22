@@ -55,7 +55,7 @@ fun StatusPill(
       normalized.contains("HEALTHY") && !normalized.contains("UNHEALTHY") || normalized == "ACTIVE" || normalized == "COMPLETED" -> statusColors.healthy
       normalized.contains("STARTING") || normalized.contains("BUILDING") || normalized.contains("PROVISIONING") ||
         normalized.contains("DEPLOYING") || normalized.contains("PENDING") || normalized.contains("RESUMING") ||
-        normalized.contains("REVALIDATING") -> statusColors.warning
+        normalized.contains("REVALIDATING") || normalized == "SCHEDULED" || normalized == "ALLOCATING" -> statusColors.warning
       normalized.contains("ERROR") || normalized.contains("FAIL") || normalized.contains("DEGRADED") ||
         normalized.contains("UNHEALTHY") -> statusColors.error
       else -> MaterialTheme.colorScheme.onSurfaceVariant
