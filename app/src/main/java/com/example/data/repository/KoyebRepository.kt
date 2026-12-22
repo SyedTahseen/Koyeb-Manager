@@ -468,7 +468,14 @@ class KoyebRepository(
       runCatching {
         if (raw.startsWith("{")) {
           val obj = JSONObject(raw)
-          obj.optString("message").ifBlank { obj.optString("error") }
+          val message = obj.optString("message").ifBlank { obj.optString("error") }
+          // Validation errors list the rejected settings in "fields".
+          val fields = obj.optJSONArray("fields")
+          val details =
+            (0 until (fields?.length() ?: 0)).mapNotNull { i ->
+              fields?.optJSONObject(i)?.let { "${it.optString("field")}: ${it.optString("description")}" }
+            }
+          (listOf(message) + details).filter { it.isNotBlank() }.joinToString("\n")
         } else {
           ""
         }
