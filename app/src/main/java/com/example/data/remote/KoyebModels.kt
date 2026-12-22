@@ -447,12 +447,6 @@ data class LogLabelsDto(
 )
 
 @JsonClass(generateAdapter = true)
-data class ApiErrorDetail(
-  val message: String = "",
-  val code: Int = 0,
-)
-
-@JsonClass(generateAdapter = true)
 data class MetricsResponse(
   val metrics: List<MetricSeriesDto> = emptyList(),
 )

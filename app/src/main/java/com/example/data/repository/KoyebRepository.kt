@@ -1,5 +1,6 @@
 package com.example.data.repository
 
+import kotlin.coroutines.cancellation.CancellationException
 import com.example.data.local.AccountEntity
 import com.example.data.local.CommandHistoryEntity
 import com.example.data.local.KoyebDao
@@ -430,7 +431,9 @@ class KoyebRepository(
     }
 
   private suspend fun <T> executeCall(block: suspend () -> T): Result<T> =
-    withContext(Dispatchers.IO) { runCatching { block() } }
+    withContext(Dispatchers.IO) {
+      runCatching { block() }.onFailure { if (it is CancellationException) throw it }
+    }
 
   private fun parseError(response: Response<*>): String {
     val raw = runCatching { response.errorBody()?.string() }.getOrNull().orEmpty()

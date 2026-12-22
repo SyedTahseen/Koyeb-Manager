@@ -39,6 +39,8 @@ import com.example.data.remote.TerminalEvent
 import com.example.data.repository.EnrichedService
 import com.example.data.repository.KoyebRepository
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -353,6 +355,8 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
       repository
         .loadDashboard(token)
         .onSuccess { data ->
+          // Ignore a late response after the account was switched.
+          if (token != currentToken) return@onSuccess
           val openDetailId = _uiState.value.serviceDetail?.service?.service?.id
           val refreshedDetail =
             openDetailId?.let { id ->
@@ -375,6 +379,7 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
           ensureTargetSelection(data.services)
         }
         .onFailure { err ->
+          if (token != currentToken) return@onFailure
           _uiState.update {
             it.copy(
               isRefreshing = false,
@@ -1146,8 +1151,9 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
       _filesState.update { it.copy(isBusy = true, busyLabel = "Uploading $targetName…") }
       runCatching {
         val bytes =
-          context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-            ?: error("Could not read selected file")
+          withContext(Dispatchers.IO) {
+            context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+          } ?: error("Could not read selected file")
         require(bytes.size <= 2 * 1024 * 1024) { "File exceeds 2 MB exec upload limit" }
         RemoteFileManager.writeFileBytes(
           token,
@@ -1174,8 +1180,10 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
         .readFileBytes(token, instanceId, entry.fullPath, maxBytes = 2 * 1024 * 1024)
         .onSuccess { bytes ->
           runCatching {
-            context.contentResolver.openOutputStream(destinationUri)?.use { it.write(bytes) }
-              ?: error("Unable to open destination file")
+            withContext(Dispatchers.IO) {
+              context.contentResolver.openOutputStream(destinationUri)?.use { it.write(bytes) }
+                ?: error("Unable to open destination file")
+            }
           }
             .onSuccess { emit("Downloaded ${entry.name}") }
             .onFailure { emit("Save failed: ${it.message}") }
