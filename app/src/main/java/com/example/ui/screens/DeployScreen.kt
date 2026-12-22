@@ -100,11 +100,9 @@ fun DeployScreen(
   var serviceType by remember { mutableStateOf("WEB") }
   var sourceMode by remember { mutableStateOf("DOCKER") }
 
-  // Docker
   var dockerImage by remember { mutableStateOf("nginx:alpine") }
   var dockerCommand by remember { mutableStateOf("") }
 
-  // Git
   var gitRepo by remember { mutableStateOf("") }
   var gitBranch by remember { mutableStateOf("main") }
   var gitBuilder by remember { mutableStateOf("buildpack") }
@@ -112,7 +110,6 @@ fun DeployScreen(
   var gitRunCmd by remember { mutableStateOf("") }
   var gitDockerfile by remember { mutableStateOf("Dockerfile") }
 
-  // Archive
   var archiveBytes by remember { mutableStateOf<ByteArray?>(null) }
   var archiveFileName by remember { mutableStateOf<String?>(null) }
   var starterTemplate by remember { mutableStateOf("node-hello") }
@@ -135,7 +132,6 @@ fun DeployScreen(
       }
     }
 
-  // Sizing & Regions
   val availableRegions =
     remember(state.regions) {
       state.regions.map { it.id to it.name }.ifEmpty {
@@ -195,7 +191,6 @@ fun DeployScreen(
       )
     }
 
-    // Target App & Service Identity
     item {
       ConsoleCard {
         Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -262,7 +257,6 @@ fun DeployScreen(
       }
     }
 
-    // Source Configuration
     item {
       ConsoleCard {
         Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -403,7 +397,6 @@ fun DeployScreen(
       }
     }
 
-    // Regions, Instance Sizing & Networking
     item {
       ConsoleCard {
         Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -456,7 +449,7 @@ fun DeployScreen(
             val protocols = listOf("http" to "HTTP", "http2" to "HTTP/2", "tcp" to "TCP")
             androidx.compose.material3.SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
               protocols.forEachIndexed { idx, (value, label) ->
-                androidx.compose.material3.SegmentedButton(
+                SegmentedButton(
                   selected = protocol == value,
                   onClick = { protocol = value },
                   shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(idx, protocols.size),
@@ -468,7 +461,6 @@ fun DeployScreen(
       }
     }
 
-    // Environment Variables
     item {
       ConsoleCard {
         Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -487,7 +479,6 @@ fun DeployScreen(
       }
     }
 
-    // Deploy CTA
     item {
       if (state.deployProgress.isNotBlank()) {
         Surface(

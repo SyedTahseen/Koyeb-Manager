@@ -109,7 +109,6 @@ class KoyebRepository(
         if (resp.isSuccessful) {
           resp.body()?.organization ?: OrganizationDto(name = "Koyeb Organization")
         } else {
-          // Some scoped tokens may lack org permission but can list apps
           val fallback = api.listApps(auth, limit = 1)
           if (fallback.isSuccessful) {
             OrganizationDto()

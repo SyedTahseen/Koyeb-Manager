@@ -42,9 +42,6 @@ object KoyebHttpClient {
 
   fun bearer(token: String): String = "Bearer ${token.trim()}"
 
-  /**
-   * Uploads a tar.gz archive to a Koyeb-issued HTTPS presigned URL without forwarding the API token.
-   */
   suspend fun uploadArchiveBytes(uploadUrl: String, bytes: ByteArray): Result<Unit> =
     withContext(Dispatchers.IO) {
       runCatching {

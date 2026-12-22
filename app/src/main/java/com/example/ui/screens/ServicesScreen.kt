@@ -120,7 +120,6 @@ fun ServicesScreen(
     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
-    // Summary + new
     item {
       Row(
         modifier = Modifier.fillMaxWidth(),
@@ -166,7 +165,6 @@ fun ServicesScreen(
       }
     }
 
-    // Search Bar
     item {
       OutlinedTextField(
         value = state.searchQuery,
@@ -186,7 +184,6 @@ fun ServicesScreen(
       )
     }
 
-    // Filter Chips
     item {
       val filters =
         listOf(

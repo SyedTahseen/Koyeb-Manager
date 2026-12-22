@@ -3,8 +3,6 @@ package com.example.data.remote
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
 
-// --- Organization & Account ---
-
 @JsonClass(generateAdapter = true)
 data class OrganizationResponse(
   val organization: OrganizationDto? = null,
@@ -18,8 +16,6 @@ data class OrganizationDto(
   val status: String = "",
   @param:Json(name = "address_1") val address1: String = "",
 )
-
-// --- Apps ---
 
 @JsonClass(generateAdapter = true)
 data class AppsListResponse(
@@ -56,8 +52,6 @@ data class DomainSummaryDto(
 data class CreateAppRequest(
   val name: String,
 )
-
-// --- Services ---
 
 @JsonClass(generateAdapter = true)
 data class ServicesListResponse(
@@ -228,8 +222,6 @@ data class ArchiveSourceDto(
   val docker: GitDockerDto? = null,
 )
 
-// --- Deployments ---
-
 @JsonClass(generateAdapter = true)
 data class DeploymentsListResponse(
   val deployments: List<DeploymentDto> = emptyList(),
@@ -291,8 +283,6 @@ data class ProvisioningStageDto(
   val messages: List<String> = emptyList(),
 )
 
-// --- Instances ---
-
 @JsonClass(generateAdapter = true)
 data class InstancesListResponse(
   val instances: List<InstanceDto> = emptyList(),
@@ -315,8 +305,6 @@ data class InstanceDto(
   @param:Json(name = "updated_at") val updatedAt: String = "",
   @param:Json(name = "xyz_deployment_name") val xyzDeploymentName: String = "",
 )
-
-// --- Secrets ---
 
 @JsonClass(generateAdapter = true)
 data class SecretsListResponse(
@@ -352,8 +340,6 @@ data class UpdateSecretRequest(
   val type: String = "SIMPLE",
 )
 
-// --- Domains ---
-
 @JsonClass(generateAdapter = true)
 data class DomainsListResponse(
   val domains: List<DomainDto> = emptyList(),
@@ -385,8 +371,6 @@ data class CreateDomainRequest(
   @param:Json(name = "app_id") val appId: String,
   val type: String = "CUSTOM",
 )
-
-// --- Regions & Instance Types ---
 
 @JsonClass(generateAdapter = true)
 data class RegionsListResponse(
@@ -423,8 +407,6 @@ data class InstanceTypeDto(
   val type: String = "",
 )
 
-// --- Archives ---
-
 @JsonClass(generateAdapter = true)
 data class CreateArchiveRequest(
   val size: Long,
@@ -441,8 +423,6 @@ data class ArchiveDto(
   @param:Json(name = "upload_url") val uploadUrl: String = "",
   val size: String = "",
 )
-
-// --- Logs ---
 
 @JsonClass(generateAdapter = true)
 data class LogsQueryResponse(
@@ -471,8 +451,6 @@ data class ApiErrorDetail(
   val message: String = "",
   val code: Int = 0,
 )
-
-// --- Metrics ---
 
 @JsonClass(generateAdapter = true)
 data class MetricsResponse(

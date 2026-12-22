@@ -186,7 +186,6 @@ fun FilesScreen(
     modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(horizontal = 16.dp, vertical = 6.dp),
     verticalArrangement = Arrangement.spacedBy(8.dp),
   ) {
-    // Target Instance Picker + Refresh
     Row(
       modifier = Modifier.fillMaxWidth(),
       verticalAlignment = Alignment.CenterVertically,
@@ -260,7 +259,6 @@ fun FilesScreen(
       }
     }
 
-    // Breadcrumb Path Bar + Action Row
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
       IconButton(
         onClick = { onNavigate(RemoteFileManager.parentPath(state.currentPath)) },
@@ -367,7 +365,6 @@ fun FilesScreen(
     }
   }
 
-  // Dialogs
   if (showCreateFolderDialog) {
     SingleInputDialog(
       title = "Create Folder",

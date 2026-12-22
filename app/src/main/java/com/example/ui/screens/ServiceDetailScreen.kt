@@ -186,7 +186,6 @@ fun ServiceDetailScreen(
         }
       }
 
-      // Header Summary & Action Strip
       Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),

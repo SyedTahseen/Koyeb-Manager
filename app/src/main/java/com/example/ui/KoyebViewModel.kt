@@ -257,8 +257,6 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
     }
   }
 
-  // --- Navigation & Preferences ---
-
   fun selectTab(tab: RootTab) {
     _uiState.update { it.copy(currentTab = tab) }
   }
@@ -294,8 +292,6 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
   fun showAccountSwitcher(show: Boolean) {
     _uiState.update { it.copy(showAccountSwitcherSheet = show) }
   }
-
-  // --- Account CRUD ---
 
   fun addAccount(label: String, token: String) {
     viewModelScope.launch {
@@ -350,8 +346,6 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
     }
   }
 
-  // --- Dashboard Refresh ---
-
   fun refreshDashboard() {
     val token = currentToken ?: return
     viewModelScope.launch {
@@ -378,7 +372,6 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
               serviceDetail = refreshedDetail,
             )
           }
-          // Default selection for console/files if empty
           ensureTargetSelection(data.services)
         }
         .onFailure { err ->
@@ -417,8 +410,6 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
       }
     }
   }
-
-  // --- Service Detail & Lifecycle ---
 
   fun openServiceDetail(service: EnrichedService) {
     _uiState.update {
@@ -566,14 +557,12 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
     _uiState.update { it.copy(serviceDetail = it.serviceDetail?.copy(actionInFlight = label)) }
   }
 
-  // --- Deploy Center ---
-
   fun deployNewService(
     existingAppId: String?,
     newAppName: String?,
     serviceName: String,
     serviceType: String,
-    sourceMode: String, // "DOCKER", "GIT", "ARCHIVE"
+    sourceMode: String,
     dockerImage: String,
     dockerCommand: String,
     gitRepo: String,
@@ -729,8 +718,6 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
     return TarGzPackager.packSingleFiles(files)
   }
 
-  // --- Apps, Secrets, Domains CRUD ---
-
   fun createApp(name: String) {
     val token = currentToken ?: return
     viewModelScope.launch {
@@ -835,15 +822,12 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
     }
   }
 
-  // --- Live Logs ---
-
   fun startLogStream(serviceId: String, type: String = "runtime", deploymentId: String? = null) {
     val token = currentToken ?: return
     stopLogStream()
     _logsState.value = LogsUiState(isStreaming = true, logType = type, deploymentId = deploymentId)
     logJob =
       viewModelScope.launch {
-        // Load recent history first for instant context
         repository.queryHistoricalLogs(token, serviceId, deploymentId, type, limit = 100).onSuccess { hist ->
           _logsState.update { it.copy(lines = hist) }
         }
@@ -873,8 +857,6 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
   fun clearLogs() {
     _logsState.update { it.copy(lines = emptyList()) }
   }
-
-  // --- Interactive Console ---
 
   fun openConsoleFor(serviceId: String, instanceId: String) {
     selectConsoleTarget(serviceId, instanceId)
@@ -962,7 +944,6 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
       appendTerminal("$ $cmd\n", TerminalEntry.Kind.INPUT)
       session.sendInput("$cmd\n")
     } else {
-      // Run one-shot command seamlessly even if interactive TTY isn't open
       runOneShotCommand(cmd)
     }
   }
@@ -1002,8 +983,6 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
       state.copy(lines = next)
     }
   }
-
-  // --- Remote File Manager ---
 
   fun openFilesFor(serviceId: String, instanceId: String) {
     _filesState.update {

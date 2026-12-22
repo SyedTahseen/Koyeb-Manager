@@ -8,7 +8,7 @@
     <string name="empty_accounts_subtitle">Add one or more Koyeb API tokens to manage services, stream logs, deploy builds, execute commands, and browse container files.</string>
     <string name="cd_brand_logo">Koyeb logo</string>
     <string name="cd_empty_services">No services illustration</string>
-    <string name="cd_account_switcher">Switch Koyeb account</string>
+    <string name="cd_account_switcher">Switch account</string>
     <string name="cd_back">Navigate back</string>
     <string name="cd_refresh">Refresh data</string>
     <string name="cd_more_options">More options</string>

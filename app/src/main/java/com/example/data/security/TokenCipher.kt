@@ -9,9 +9,6 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/**
- * Encrypts and decrypts sensitive Koyeb API tokens at rest using Android Keystore AES-256-GCM.
- */
 object TokenCipher {
   private const val ANDROID_KEYSTORE = "AndroidKeyStore"
   private const val KEY_ALIAS = "koyebdeck_token_master_key_v1"

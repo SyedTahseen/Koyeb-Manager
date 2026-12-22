@@ -14,14 +14,9 @@ data class RemoteFileEntry(
   val symlinkTarget: String = "",
 )
 
-/**
- * Complete remote filesystem manager backed by Koyeb instance exec WebSocket.
- * All paths and filenames are strictly POSIX single-quoted to prevent shell injection.
- */
 object RemoteFileManager {
   private const val CHUNK_RAW_BYTES = 12 * 1024
 
-  /** Strictly escapes any argument for POSIX `/bin/sh -c`. */
   fun shellQuote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
 
   fun normalizePath(path: String): String {
@@ -57,7 +52,6 @@ object RemoteFileManager {
   ): Result<List<RemoteFileEntry>> {
     val target = normalizePath(path)
     val quoted = shellQuote(target)
-    // Prefer GNU long-iso format, fall back seamlessly to standard POSIX/BusyBox `ls -la`
     val cmd =
       "ls -la --time-style=long-iso $quoted 2>/dev/null || ls -la $quoted"
     val res = KoyebExecClient.execOnce(token, instanceId, listOf("/bin/sh", "-c", cmd))
@@ -75,7 +69,6 @@ object RemoteFileManager {
   internal fun parseLsOutput(output: String, parentDir: String): List<RemoteFileEntry> {
     val entries = mutableListOf<RemoteFileEntry>()
     val lines = output.lineSequence()
-    // Matches: perms links owner group size (YYYY-MM-DD HH:MM | Mon DD HH:MM | Mon DD YYYY) name
     val longIsoRegex =
       Regex("""^([ldrwxstST\-+@.]{10,12})\s+\d+\s+(\S+)\s+(\S+)\s+(\d+)\s+(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2})\s+(.+)$""")
     val bsdRegex =
@@ -130,7 +123,6 @@ object RemoteFileManager {
   ): Result<ByteArray> {
     val target = normalizePath(path)
     val quoted = shellQuote(target)
-    // Check size safely first so we don't blow memory reading giant binaries
     val cmd =
       "sz=\$(wc -c < $quoted 2>/dev/null || echo -1); " +
         "if [ \"\$sz\" -gt $maxBytes ]; then echo \"__TOO_LARGE__:\$sz\"; exit 2; fi; " +
@@ -161,7 +153,6 @@ object RemoteFileManager {
   ): Result<Unit> {
     val target = normalizePath(path)
     val quoted = shellQuote(target)
-    // Truncate/create cleanly first
     val initRes = KoyebExecClient.execOnce(token, instanceId, listOf("/bin/sh", "-c", ": > $quoted"))
     if (initRes.errorMessage != null) return Result.failure(IllegalStateException(initRes.errorMessage))
     if (initRes.exitCode != 0) {

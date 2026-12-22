@@ -68,7 +68,6 @@ class KoyebCoreTest {
         mapOf("server.js" to "console.log('ok')".toByteArray())
       )
     assertTrue(archive.size > 32)
-    // GZIP magic bytes 0x1F 0x8B
     assertEquals(0x1F.toByte(), archive[0])
     assertEquals(0x8B.toByte(), archive[1])
   }

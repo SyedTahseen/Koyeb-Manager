@@ -4,7 +4,6 @@ plugins {
   alias(libs.plugins.google.devtools.ksp)
 }
 
-// The workflow passes -PappVersion; local builds use defaultVersion.
 val defaultVersion = "1.0"
 val appVersion = providers.gradleProperty("appVersion").getOrElse(defaultVersion)
 val keystorePath: String? = System.getenv("KEYSTORE_PATH")
@@ -37,7 +36,6 @@ android {
       isCrunchPngs = false
       isMinifyEnabled = false
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-      // Without a keystore (pull requests, forks) the APK is signed with the debug key.
       signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
     }
   }

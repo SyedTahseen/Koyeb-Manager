@@ -214,7 +214,7 @@ fun AccountSwitcherSheet(
       modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp),
       verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-      Text("Switch Koyeb Account", style = MaterialTheme.typography.titleLarge)
+      Text("Switch Account", style = MaterialTheme.typography.titleLarge)
       Text(
         "${accounts.size} saved workspace${if (accounts.size == 1) "" else "s"}",
         style = MaterialTheme.typography.bodySmall,
@@ -278,7 +278,7 @@ fun AccountSwitcherSheet(
       ) {
         Icon(Icons.Rounded.Add, contentDescription = null)
         Spacer(Modifier.width(8.dp))
-        Text("Add Another Koyeb Account")
+        Text("Add Account")
       }
     }
   }

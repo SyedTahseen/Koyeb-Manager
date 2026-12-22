@@ -132,7 +132,6 @@ fun ConsoleScreen(
     modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(horizontal = 16.dp, vertical = 6.dp),
     verticalArrangement = Arrangement.spacedBy(8.dp),
   ) {
-    // Target Instance Picker & Connect Toolbar
     Row(
       modifier = Modifier.fillMaxWidth(),
       verticalAlignment = Alignment.CenterVertically,
@@ -204,7 +203,6 @@ fun ConsoleScreen(
       }
     }
 
-    // Quick Commands & Utility Bar
     Row(
       modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
       verticalAlignment = Alignment.CenterVertically,
@@ -226,7 +224,6 @@ fun ConsoleScreen(
       }
     }
 
-    // Terminal Toolbar
     Row(
       modifier = Modifier.fillMaxWidth(),
       verticalAlignment = Alignment.CenterVertically,
@@ -252,7 +249,6 @@ fun ConsoleScreen(
       }
     }
 
-    // Terminal Viewport
     Surface(
       modifier = Modifier.fillMaxWidth().weight(1f),
       shape = MaterialTheme.shapes.medium,
@@ -311,7 +307,6 @@ fun ConsoleScreen(
       }
     }
 
-    // Saved History Chips
     if (history.isNotEmpty()) {
       LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         items(history.take(10), key = { it.id }) { item ->
@@ -325,7 +320,6 @@ fun ConsoleScreen(
       }
     }
 
-    // Command Prompt Input Bar
     Surface(
       shape = RoundedCornerShape(14.dp),
       color = TerminalSurface,

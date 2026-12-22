@@ -11,13 +11,11 @@ import retrofit2.http.Path
 import retrofit2.http.Query
 
 interface KoyebApiService {
-  // --- Account & Organization ---
   @GET("v1/account/organization")
   suspend fun getOrganization(
     @Header("Authorization") auth: String,
   ): Response<OrganizationResponse>
 
-  // --- Apps ---
   @GET("v1/apps")
   suspend fun listApps(
     @Header("Authorization") auth: String,
@@ -37,7 +35,6 @@ interface KoyebApiService {
     @Path("id") id: String,
   ): Response<Unit>
 
-  // --- Services ---
   @GET("v1/services")
   suspend fun listServices(
     @Header("Authorization") auth: String,
@@ -84,7 +81,6 @@ interface KoyebApiService {
     @Path("id") id: String,
   ): Response<Unit>
 
-  // --- Deployments ---
   @GET("v1/deployments")
   suspend fun listDeployments(
     @Header("Authorization") auth: String,
@@ -99,7 +95,6 @@ interface KoyebApiService {
     @Path("id") id: String,
   ): Response<Unit>
 
-  // --- Metrics ---
   @GET("v1/streams/metrics")
   suspend fun getMetrics(
     @Header("Authorization") auth: String,
@@ -107,7 +102,6 @@ interface KoyebApiService {
     @Query("name") name: String,
   ): Response<MetricsResponse>
 
-  // --- Instances ---
   @GET("v1/instances")
   suspend fun listInstances(
     @Header("Authorization") auth: String,
@@ -117,7 +111,6 @@ interface KoyebApiService {
     @Query("limit") limit: Int = 50,
   ): Response<InstancesListResponse>
 
-  // --- Secrets ---
   @GET("v1/secrets")
   suspend fun listSecrets(
     @Header("Authorization") auth: String,
@@ -143,7 +136,6 @@ interface KoyebApiService {
     @Path("id") id: String,
   ): Response<Unit>
 
-  // --- Domains ---
   @GET("v1/domains")
   suspend fun listDomains(
     @Header("Authorization") auth: String,
@@ -168,7 +160,6 @@ interface KoyebApiService {
     @Path("id") id: String,
   ): Response<Unit>
 
-  // --- Catalog ---
   @GET("v1/catalog/regions")
   suspend fun listRegions(
     @Header("Authorization") auth: String,
@@ -179,14 +170,12 @@ interface KoyebApiService {
     @Header("Authorization") auth: String,
   ): Response<InstanceTypesListResponse>
 
-  // --- Archives ---
   @POST("v1/archives")
   suspend fun createArchive(
     @Header("Authorization") auth: String,
     @Body request: CreateArchiveRequest,
   ): Response<CreateArchiveResponse>
 
-  // --- Historical Logs ---
   @GET("v1/streams/logs/query")
   suspend fun queryLogs(
     @Header("Authorization") auth: String,

@@ -51,7 +51,6 @@ private fun toRaw(items: List<EnvVarDto>): String =
     "${env.key}=$text"
   }
 
-/** Returns null if any line is not KEY=VALUE, so that nothing is silently dropped. */
 private fun parseRaw(raw: String, previous: List<EnvVarDto>): List<EnvVarDto>? {
   val result = LinkedHashMap<String, EnvVarDto>()
   for (line in raw.lines().map { it.trim() }) {

@@ -29,9 +29,6 @@ sealed interface LogStreamState {
   data object Closed : LogStreamState
 }
 
-/**
- * Streams real-time runtime or build logs from Koyeb's /v1/streams/logs/tail endpoint.
- */
 object KoyebLogsClient {
   fun tailLogs(
     token: String,

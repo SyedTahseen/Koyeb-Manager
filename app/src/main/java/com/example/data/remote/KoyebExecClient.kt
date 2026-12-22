@@ -38,10 +38,6 @@ sealed interface TerminalEvent {
   data object Closed : TerminalEvent
 }
 
-/**
- * Interactive and one-shot command execution client over Koyeb's
- * wss://app.koyeb.com/v1/streams/instances/exec WebSocket gateway.
- */
 object KoyebExecClient {
 
   class ExecSession internal constructor(
@@ -121,9 +117,6 @@ object KoyebExecClient {
       .toString()
   }
 
-  /**
-   * Executes a single command non-interactively on a Koyeb instance and captures raw stdout/stderr.
-   */
   suspend fun execOnce(
     token: String,
     instanceId: String,
@@ -201,9 +194,6 @@ object KoyebExecClient {
       )
     }
 
-  /**
-   * Opens an interactive shell session over WebSocket and delivers events via a Flow.
-   */
   fun openInteractiveSession(
     token: String,
     instanceId: String,

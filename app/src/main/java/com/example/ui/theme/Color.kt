@@ -2,7 +2,6 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Dark: neutral graphite, one near-white accent, muted status colors
 val ObsidianBg = Color(0xFF0A0A0B)
 val ObsidianSurface = Color(0xFF111113)
 val ObsidianSurfaceVariant = Color(0xFF18181B)
@@ -16,7 +15,6 @@ val MintEmeraldDim = Color(0xFF0F2A20)
 val SkyCyan = Color(0xFF60A5FA)
 val SkyCyanDim = Color(0xFF14233A)
 
-
 val AmberWarn = Color(0xFFF5A524)
 val AmberWarnDim = Color(0xFF2B2108)
 val CoralError = Color(0xFFF87171)
@@ -29,7 +27,6 @@ val VioletPrimary = Color(0xFFEDEDEF)
 val OnVioletPrimary = Color(0xFF0A0A0B)
 val VioletPrimaryDim = Color(0xFF26262B)
 
-// Light
 val PaperBg = Color(0xFFFAFAFA)
 val PaperSurface = Color(0xFFFFFFFF)
 val PaperSurfaceVariant = Color(0xFFF4F4F5)
@@ -49,7 +46,6 @@ val DeepCoral = Color(0xFFDC2626)
 val InkTextPrimary = Color(0xFF18181B)
 val InkTextSecondary = Color(0xFF52525B)
 
-// Terminal
 val TerminalBg = Color(0xFF0A0A0B)
 val TerminalSurface = Color(0xFF111113)
 val TerminalGreen = Color(0xFF4ADE80)

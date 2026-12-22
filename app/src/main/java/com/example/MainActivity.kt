@@ -170,7 +170,6 @@ private fun KoyebApp(
     return
   }
 
-  // Full-screen Service Detail destination
   uiState.serviceDetail?.let { detail ->
     ServiceDetailScreen(
       detail = detail,
