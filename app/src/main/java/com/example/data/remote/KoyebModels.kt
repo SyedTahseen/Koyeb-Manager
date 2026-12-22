@@ -144,10 +144,10 @@ data class ServiceDefinitionDto(
   val docker: DockerSourceDto? = null,
   val git: GitSourceDto? = null,
   val archive: ArchiveSourceDto? = null,
-  @param:Json(name = "health_checks") @RawJson val healthChecks: String? = null,
-  @RawJson val volumes: String? = null,
+  @param:Json(name = "health_checks") val healthChecks: List<HealthCheckDto>? = null,
+  val volumes: List<VolumeMountDto>? = null,
   @param:Json(name = "config_files") @RawJson val configFiles: String? = null,
-  @param:Json(name = "proxy_ports") @RawJson val proxyPorts: String? = null,
+  @param:Json(name = "proxy_ports") val proxyPorts: List<ProxyPortDto>? = null,
   @RawJson val strategy: String? = null,
   @param:Json(name = "skip_cache") @RawJson val skipCache: String? = null,
   @RawJson val mesh: String? = null,
@@ -277,6 +277,7 @@ data class DeploymentDto(
 @JsonClass(generateAdapter = true)
 data class DeploymentMetadataDto(
   val trigger: DeploymentTriggerDto? = null,
+  @param:Json(name = "proxy_ports") val proxyPorts: List<PublicPortDto>? = null,
 )
 
 @JsonClass(generateAdapter = true)
@@ -482,4 +483,113 @@ data class MetricSeriesDto(
 @JsonClass(generateAdapter = true)
 data class MetricSampleDto(
   val value: Double = 0.0,
+)
+
+@JsonClass(generateAdapter = true)
+data class HealthCheckDto(
+  @param:Json(name = "grace_period") val gracePeriod: Long? = null,
+  val interval: Long? = null,
+  @param:Json(name = "restart_limit") val restartLimit: Long? = null,
+  val timeout: Long? = null,
+  val tcp: TcpCheckDto? = null,
+  val http: HttpCheckDto? = null,
+  @RawJson val grpc: String? = null,
+)
+
+@JsonClass(generateAdapter = true)
+data class TcpCheckDto(
+  val port: Int = 0,
+)
+
+@JsonClass(generateAdapter = true)
+data class HttpCheckDto(
+  val port: Int = 0,
+  val path: String? = null,
+  val method: String? = null,
+  @RawJson val headers: String? = null,
+)
+
+@JsonClass(generateAdapter = true)
+data class VolumeMountDto(
+  val id: String = "",
+  val path: String = "",
+  @param:Json(name = "replica_index") val replicaIndex: Int? = null,
+  val scopes: List<String>? = null,
+)
+
+@JsonClass(generateAdapter = true)
+data class ProxyPortDto(
+  val port: Int = 0,
+  val protocol: String = "tcp",
+)
+
+@JsonClass(generateAdapter = true)
+data class PublicPortDto(
+  val host: String = "",
+  @param:Json(name = "public_port") val publicPort: Int = 0,
+  val port: Int = 0,
+)
+
+@JsonClass(generateAdapter = true)
+data class VolumesListResponse(
+  val volumes: List<VolumeDto> = emptyList(),
+)
+
+@JsonClass(generateAdapter = true)
+data class VolumeDto(
+  val id: String = "",
+  val name: String = "",
+  val region: String = "",
+  @param:Json(name = "service_id") val serviceId: String = "",
+  @param:Json(name = "max_size") val maxSizeGb: Long = 0,
+  val status: String = "",
+)
+
+@JsonClass(generateAdapter = true)
+data class CreateVolumeRequest(
+  val name: String,
+  val region: String,
+  @param:Json(name = "max_size") val maxSizeGb: Long,
+  @param:Json(name = "volume_type") val volumeType: String = "PERSISTENT_VOLUME_BACKING_STORE_LOCAL_BLK",
+)
+
+@JsonClass(generateAdapter = true)
+data class RepositoriesResponse(
+  val repositories: List<RepositoryDto> = emptyList(),
+)
+
+@JsonClass(generateAdapter = true)
+data class RepositoryDto(
+  val id: String = "",
+  val name: String = "",
+  val url: String = "",
+  @param:Json(name = "default_branch") val defaultBranch: String = "",
+  @param:Json(name = "is_private") val isPrivate: Boolean = false,
+)
+
+@JsonClass(generateAdapter = true)
+data class BranchesResponse(
+  val branches: List<BranchDto> = emptyList(),
+)
+
+@JsonClass(generateAdapter = true)
+data class BranchDto(
+  val name: String = "",
+)
+
+@JsonClass(generateAdapter = true)
+data class RegistryAuthDto(
+  val username: String,
+  val password: String,
+  val url: String? = null,
+)
+
+@JsonClass(generateAdapter = true)
+data class CreateRegistrySecretRequest(
+  val name: String,
+  val type: String = "REGISTRY",
+  @param:Json(name = "docker_hub_registry") val dockerHub: RegistryAuthDto? = null,
+  @param:Json(name = "github_registry") val github: RegistryAuthDto? = null,
+  @param:Json(name = "gitlab_registry") val gitlab: RegistryAuthDto? = null,
+  @param:Json(name = "private_registry") val privateRegistry: RegistryAuthDto? = null,
 )

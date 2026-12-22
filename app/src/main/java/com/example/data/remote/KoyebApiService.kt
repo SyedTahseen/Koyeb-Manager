@@ -191,4 +191,56 @@ interface KoyebApiService {
     @Query("order") order: String = "desc",
     @Query("start") start: String? = null,
   ): Response<LogsQueryResponse>
+
+  @POST("v1/secrets")
+  suspend fun createRegistrySecret(
+    @Header("Authorization") auth: String,
+    @Body request: CreateRegistrySecretRequest,
+  ): Response<SecretResponse>
+
+  @POST("v1/apps/{id}/pause")
+  suspend fun pauseApp(
+    @Header("Authorization") auth: String,
+    @Path("id") id: String,
+  ): Response<Unit>
+
+  @POST("v1/apps/{id}/resume")
+  suspend fun resumeApp(
+    @Header("Authorization") auth: String,
+    @Path("id") id: String,
+  ): Response<Unit>
+
+  @GET("v1/volumes")
+  suspend fun listVolumes(
+    @Header("Authorization") auth: String,
+    @Query("limit") limit: Int = 100,
+    @Query("offset") offset: Int = 0,
+  ): Response<VolumesListResponse>
+
+  @POST("v1/volumes")
+  suspend fun createVolume(
+    @Header("Authorization") auth: String,
+    @Body request: CreateVolumeRequest,
+  ): Response<Unit>
+
+  @DELETE("v1/volumes/{id}")
+  suspend fun deleteVolume(
+    @Header("Authorization") auth: String,
+    @Path("id") id: String,
+  ): Response<Unit>
+
+  @GET("v1/git/repositories")
+  suspend fun listRepositories(
+    @Header("Authorization") auth: String,
+    @Query("name") name: String? = null,
+    @Query("limit") limit: Int = 100,
+  ): Response<RepositoriesResponse>
+
+  @GET("v1/git/branches")
+  suspend fun listBranches(
+    @Header("Authorization") auth: String,
+    @Query("repository_id") repositoryId: String,
+    @Query("name") name: String? = null,
+    @Query("limit") limit: Int = 100,
+  ): Response<BranchesResponse>
 }

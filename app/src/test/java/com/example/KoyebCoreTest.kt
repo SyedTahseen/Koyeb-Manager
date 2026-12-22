@@ -3,6 +3,15 @@ package com.example
 import com.example.data.remote.KoyebHttpClient
 import com.example.data.remote.RemoteFileManager
 import com.example.data.remote.ScalingDto
+import com.example.data.remote.serviceRuleError
+import com.example.data.remote.VolumeMountDto
+import com.example.data.remote.VolumeDto
+import com.example.data.remote.TcpCheckDto
+import com.example.data.remote.ServiceOptions
+import com.example.data.remote.ProxyPortDto
+import com.example.data.remote.InstanceTypeScopeDto
+import com.example.data.remote.HealthType
+import com.example.data.remote.HealthCheckDto
 import com.example.data.remote.normalizeRepository
 import com.example.data.remote.splitCommandLine
 import com.example.data.remote.withValidTargets
@@ -117,5 +126,42 @@ class KoyebCoreTest {
     assertEquals(null, ScalingDto(min = 2, max = 2, targets = "[{}]").withValidTargets().targets)
     assertTrue(ScalingDto(min = 1, max = 3).withValidTargets().targets!!.contains("average_cpu"))
     assertEquals(null, ScalingDto(min = 0, max = 1).withValidTargets().targets)
+  }
+
+  private val web =
+    ServiceDefinitionDto(
+      type = "WEB",
+      regions = listOf("fra"),
+      scalings = listOf(ScalingDto(min = 1, max = 1)),
+      instanceTypes = listOf(InstanceTypeScopeDto("nano")),
+    )
+
+  @Test
+  fun serviceOptionsAreWrittenAndReadBack() {
+    val options =
+      ServiceOptions(healthType = HealthType.HTTP, healthPort = "8000", healthPath = "/health", tcpPorts = "5432, 22")
+    val result = options.applyTo(web)
+    assertEquals("/health", result.healthChecks!!.single().http!!.path)
+    assertEquals(listOf(5432, 22), result.proxyPorts!!.map { it.port })
+    assertEquals(options, ServiceOptions.from(result))
+  }
+
+  @Test
+  fun unchangedSettingsSurviveAnEdit() {
+    val existing = web.copy(healthChecks = listOf(HealthCheckDto(grpc = "{}"), HealthCheckDto(tcp = TcpCheckDto(9000))))
+    val initial = ServiceOptions.from(existing)
+    assertEquals(existing.healthChecks, initial.copy(tcpPorts = "22").applyTo(existing, initial).healthChecks)
+  }
+
+  @Test
+  fun invalidOptionsAreRejected() {
+    assertTrue(ServiceOptions(tcpPorts = "abc").inputError() != null)
+    assertTrue(ServiceOptions(healthType = HealthType.TCP).inputError() != null)
+    val disk = VolumeDto(id = "v", name = "data", region = "was")
+    val mounted = web.copy(volumes = listOf(VolumeMountDto("v", "/data")))
+    assertTrue(serviceRuleError(mounted, listOf(disk))!!.contains("WAS"))
+    assertEquals(null, serviceRuleError(mounted.copy(regions = listOf("was")), listOf(disk)))
+    val sleeping = web.copy(proxyPorts = listOf(ProxyPortDto(22)), scalings = listOf(ScalingDto(min = 0, max = 1)))
+    assertTrue(serviceRuleError(sleeping, emptyList()) != null)
   }
 }

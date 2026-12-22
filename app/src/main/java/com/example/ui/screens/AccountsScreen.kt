@@ -24,6 +24,8 @@ import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.VerifiedUser
@@ -88,13 +90,18 @@ fun AccountsScreen(
   onCreateDomain: (name: String, appId: String) -> Unit,
   onRefreshDomain: (String) -> Unit,
   onDeleteDomain: (String) -> Unit,
+  onPauseApp: (String) -> Unit,
+  onResumeApp: (String) -> Unit,
+  onCreateRegistrySecret: (name: String, provider: String, url: String, username: String, password: String) -> Unit,
+  onCreateVolume: (name: String, region: String, sizeGb: Long) -> Unit,
+  onDeleteVolume: (String) -> Unit,
   onSetThemeMode: (ThemeMode) -> Unit,
   onSetTerminalFontSize: (Int) -> Unit,
   onSetShowHiddenFiles: (Boolean) -> Unit,
   modifier: Modifier = Modifier,
 ) {
   var subTab by remember { mutableIntStateOf(0) }
-  val subTabs = listOf("Accounts", "Apps", "Secrets", "Domains", "Prefs")
+  val subTabs = listOf("Accounts", "Apps", "Secrets", "Domains", "Volumes", "Prefs")
 
   Column(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
     ScrollableTabRow(selectedTabIndex = subTab, containerColor = MaterialTheme.colorScheme.background, edgePadding = 8.dp) {
@@ -117,10 +124,11 @@ fun AccountsScreen(
           onVerify = onVerifyAccount,
           onDelete = onDeleteAccount,
         )
-      1 -> AppsPane(state, onCreateApp, onDeleteApp)
-      2 -> SecretsPane(state, onCreateSecret, onUpdateSecret, onDeleteSecret)
+      1 -> AppsPane(state, onCreateApp, onDeleteApp, onPauseApp, onResumeApp)
+      2 -> SecretsPane(state, onCreateSecret, onUpdateSecret, onDeleteSecret, onCreateRegistrySecret)
       3 -> DomainsPane(state, onCreateDomain, onRefreshDomain, onDeleteDomain)
-      4 -> PrefsPane(prefs, onSetThemeMode, onSetTerminalFontSize, onSetShowHiddenFiles)
+      4 -> VolumesPane(state, onCreateVolume, onDeleteVolume)
+      5 -> PrefsPane(prefs, onSetThemeMode, onSetTerminalFontSize, onSetShowHiddenFiles)
     }
   }
 }
@@ -234,7 +242,14 @@ private fun AccountsListPane(
 }
 
 @Composable
-private fun AppsPane(state: MainUiState, onCreate: (String) -> Unit, onDelete: (String) -> Unit) {
+private fun AppsPane(
+  state: MainUiState,
+  onCreate: (String) -> Unit,
+  onDelete: (String) -> Unit,
+  onPause: (String) -> Unit,
+  onResume: (String) -> Unit,
+) {
+  var pauseTarget by remember { mutableStateOf<AppDto?>(null) }
   var showCreate by remember { mutableStateOf(false) }
   var appName by remember { mutableStateOf("") }
   var deleteTarget by remember { mutableStateOf<AppDto?>(null) }
@@ -259,12 +274,31 @@ private fun AppsPane(state: MainUiState, onCreate: (String) -> Unit, onDelete: (
               Text(formatRelativeTime(app.updatedAt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
           }
+          if (app.status.uppercase().startsWith("PAUS")) {
+            IconButton(onClick = { onResume(app.id) }) {
+              Icon(Icons.Rounded.PlayArrow, contentDescription = "Resume app")
+            }
+          } else {
+            IconButton(onClick = { pauseTarget = app }) {
+              Icon(Icons.Rounded.Pause, contentDescription = "Pause app")
+            }
+          }
           IconButton(onClick = { deleteTarget = app }) {
             Icon(Icons.Rounded.Delete, contentDescription = "Delete app", tint = MaterialTheme.colorScheme.error)
           }
         }
       }
     }
+  }
+
+  pauseTarget?.let { app ->
+    ConfirmDialog(
+      title = "Pause ${app.name}?",
+      message = "All services in this app stop serving traffic until you resume it.",
+      confirmLabel = "Pause",
+      onConfirm = { onPause(app.id) },
+      onDismiss = { pauseTarget = null },
+    )
   }
 
   deleteTarget?.let { app ->
@@ -297,8 +331,10 @@ private fun SecretsPane(
   onCreate: (String, String) -> Unit,
   onUpdate: (String, String) -> Unit,
   onDelete: (String) -> Unit,
+  onCreateRegistry: (name: String, provider: String, url: String, username: String, password: String) -> Unit,
 ) {
   var showCreate by remember { mutableStateOf(false) }
+  var showRegistry by remember { mutableStateOf(false) }
   var rotateTargetId by remember { mutableStateOf<Pair<String, String>?>(null) }
   var deleteTarget by remember { mutableStateOf<SecretDto?>(null) }
   var name by remember { mutableStateOf("") }
@@ -310,6 +346,11 @@ private fun SecretsPane(
         Icon(Icons.Rounded.Key, contentDescription = null)
         Spacer(Modifier.width(6.dp))
         Text("New Secret")
+      }
+    }
+    item {
+      OutlinedButton(onClick = { showRegistry = true }, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+        Text("New Registry Secret (private images)")
       }
     }
     items(state.secrets, key = { it.id }) { secret ->
@@ -363,6 +404,16 @@ private fun SecretsPane(
         Button(onClick = { if (name.isNotBlank() && value.isNotEmpty()) { onCreate(name, value); showCreate = false } }) { Text("Save") }
       },
       dismissButton = { TextButton(onClick = { showCreate = false }) { Text("Cancel") } },
+    )
+  }
+
+  if (showRegistry) {
+    RegistrySecretDialog(
+      onDismiss = { showRegistry = false },
+      onSave = { n, provider, url, user, password ->
+        onCreateRegistry(n, provider, url, user, password)
+        showRegistry = false
+      },
     )
   }
 

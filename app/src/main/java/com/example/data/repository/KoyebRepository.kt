@@ -5,6 +5,12 @@ import com.example.data.local.AccountEntity
 import com.example.data.local.CommandHistoryEntity
 import com.example.data.local.KoyebDao
 import com.example.data.remote.AppDto
+import com.example.data.remote.VolumeDto
+import com.example.data.remote.RepositoryDto
+import com.example.data.remote.RegistryAuthDto
+import com.example.data.remote.CreateVolumeRequest
+import com.example.data.remote.CreateRegistrySecretRequest
+import com.example.data.remote.BranchDto
 import com.example.data.remote.CreateAppRequest
 import com.example.data.remote.CreateArchiveRequest
 import com.example.data.remote.CreateDomainRequest
@@ -79,6 +85,7 @@ data class AccountDashboardData(
   val domains: List<DomainDto>,
   val regions: List<RegionDto>,
   val instanceTypes: List<InstanceTypeDto>,
+  val volumes: List<VolumeDto>,
 )
 
 class KoyebRepository(
@@ -183,6 +190,7 @@ class KoyebRepository(
         val secretsCall = async { optional("secrets") { allPages { api.listSecrets(auth, offset = it).bodyOrThrow().secrets } } }
         val domainsCall = async { optional("domains") { allPages { api.listDomains(auth, offset = it).bodyOrThrow().domains } } }
         val regionsCall = async { optional("regions") { api.listRegions(auth).bodyOrThrow().regions } }
+        val volumesCall = async { optional("volumes") { allPages { api.listVolumes(auth, offset = it).bodyOrThrow().volumes } } }
         val typesCall = async { optional("instance types") { api.listInstanceTypes(auth).bodyOrThrow().instanceTypes } }
 
         val apps = appsCall.await()
@@ -219,6 +227,7 @@ class KoyebRepository(
           domains = domains,
           regions = regionsCall.await(),
           instanceTypes = typesCall.await(),
+          volumes = volumesCall.await(),
         )
       }
     }
@@ -312,6 +321,52 @@ class KoyebRepository(
 
   suspend fun deleteSecret(token: String, id: String): Result<Unit> =
     command { api.deleteSecret(KoyebHttpClient.bearer(token), id) }
+
+  suspend fun createRegistrySecret(
+    token: String,
+    name: String,
+    provider: String,
+    url: String,
+    username: String,
+    password: String,
+  ): Result<Unit> =
+    command {
+      val auth = RegistryAuthDto(username.trim(), password, url.trim().takeIf { provider == "private" })
+      api.createRegistrySecret(
+        KoyebHttpClient.bearer(token),
+        CreateRegistrySecretRequest(
+          name = name.trim(),
+          dockerHub = auth.takeIf { provider == "dockerhub" },
+          github = auth.takeIf { provider == "github" },
+          gitlab = auth.takeIf { provider == "gitlab" },
+          privateRegistry = auth.takeIf { provider == "private" },
+        ),
+      )
+    }
+
+  suspend fun pauseApp(token: String, appId: String): Result<Unit> =
+    command { api.pauseApp(KoyebHttpClient.bearer(token), appId) }
+
+  suspend fun resumeApp(token: String, appId: String): Result<Unit> =
+    command { api.resumeApp(KoyebHttpClient.bearer(token), appId) }
+
+  suspend fun createVolume(token: String, name: String, region: String, sizeGb: Long): Result<Unit> =
+    command { api.createVolume(KoyebHttpClient.bearer(token), CreateVolumeRequest(name.trim(), region, sizeGb)) }
+
+  suspend fun deleteVolume(token: String, id: String): Result<Unit> =
+    command { api.deleteVolume(KoyebHttpClient.bearer(token), id) }
+
+  suspend fun searchRepositories(token: String, query: String): Result<List<RepositoryDto>> =
+    executeCall {
+      api.listRepositories(KoyebHttpClient.bearer(token), name = query.trim().ifEmpty { null })
+        .bodyOrThrow().repositories
+    }
+
+  suspend fun searchBranches(token: String, repositoryId: String, query: String): Result<List<BranchDto>> =
+    executeCall {
+      api.listBranches(KoyebHttpClient.bearer(token), repositoryId, name = query.trim().ifEmpty { null })
+        .bodyOrThrow().branches
+    }
 
   suspend fun createDomain(token: String, name: String, appId: String): Result<Unit> =
     command { api.createDomain(KoyebHttpClient.bearer(token), CreateDomainRequest(name.trim(), appId)) }

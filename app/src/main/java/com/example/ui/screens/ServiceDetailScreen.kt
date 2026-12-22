@@ -37,6 +37,7 @@ import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.Tune
@@ -89,6 +90,9 @@ import com.example.data.remote.InstanceTypeScopeDto
 import com.example.data.remote.ScalingDto
 import com.example.data.remote.SecretDto
 import com.example.data.remote.ServiceDefinitionDto
+import com.example.data.remote.ServiceOptions
+import com.example.data.remote.VolumeDto
+import com.example.data.remote.serviceRuleError
 import com.example.data.remote.withValidTargets
 import com.example.ui.LogsUiState
 import com.example.ui.ServiceDetailState
@@ -96,6 +100,8 @@ import com.example.ui.components.ConfirmDialog
 import com.example.ui.components.ConsoleCard
 import com.example.ui.components.EnvVarEditor
 import com.example.ui.components.MonoBadge
+import com.example.ui.components.RegistrySecretPicker
+import com.example.ui.components.ServiceOptionsEditor
 import com.example.ui.components.StatusPill
 import com.example.ui.components.UsageRow
 import com.example.ui.components.copyToClipboard
@@ -116,6 +122,7 @@ fun ServiceDetailScreen(
   detail: ServiceDetailState,
   logsState: LogsUiState,
   secrets: List<SecretDto>,
+  volumes: List<VolumeDto>,
   snackbarHostState: SnackbarHostState,
   onBack: () -> Unit,
   onRefresh: () -> Unit,
@@ -138,6 +145,7 @@ fun ServiceDetailScreen(
   var selectedTab by remember { mutableIntStateOf(0) }
   var showDeleteConfirm by remember { mutableStateOf(false) }
   var showScaleDialog by remember { mutableStateOf(false) }
+  var showSettings by remember { mutableStateOf(false) }
   var showEnvEditor by remember { mutableStateOf(false) }
   var showActionsMenu by remember { mutableStateOf(false) }
 
@@ -242,6 +250,17 @@ fun ServiceDetailScreen(
                 onClick = { showActionsMenu = false; showScaleDialog = true },
               )
               DropdownMenuItem(
+                text = { Text("Settings") },
+                leadingIcon = { Icon(Icons.Rounded.Settings, contentDescription = null) },
+                enabled = svc.activeDeployment?.definition != null && !detail.isLoading,
+                onClick = { showActionsMenu = false; showSettings = true },
+              )
+              DropdownMenuItem(
+                text = { Text("Redeploy without cache") },
+                leadingIcon = { Icon(Icons.Rounded.Refresh, contentDescription = null) },
+                onClick = { showActionsMenu = false; onRedeploy(false) },
+              )
+              DropdownMenuItem(
                 text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
                 leadingIcon = { Icon(Icons.Rounded.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
                 onClick = { showActionsMenu = false; showDeleteConfirm = true },
@@ -321,6 +340,20 @@ fun ServiceDetailScreen(
     }
   }
 
+  if (showSettings) {
+    latestDefinition?.let { def ->
+      ServiceSettingsDialog(
+        definition = def,
+        secrets = secrets,
+        volumes = volumes,
+        onDismiss = { showSettings = false },
+        onSave = { updated ->
+          onUpdateDefinition(updated) { ok -> if (ok) showSettings = false }
+        },
+      )
+    }
+  }
+
   if (showEnvEditor) {
     latestDefinition?.let { def ->
       EnvEditorDialog(
@@ -383,6 +416,19 @@ private fun OverviewSubTab(detail: ServiceDetailState, onOpenEnvEditor: () -> Un
           }
           if (svc.primaryDomain.isNotBlank()) {
             KeyValueRow("Public Domain", svc.primaryDomain, copyable = true)
+          }
+          def?.healthChecks?.firstOrNull()?.let { check ->
+            KeyValueRow(
+              "Health Check",
+              check.http?.let { "HTTP ${it.port}${it.path.orEmpty()}" }
+                ?: check.tcp?.let { "TCP ${it.port}" }
+                ?: "gRPC",
+            )
+          }
+          def?.volumes?.forEach { KeyValueRow("Volume", it.path) }
+          def?.docker?.imageRegistrySecret?.takeIf { it.isNotBlank() }?.let { KeyValueRow("Registry Secret", it) }
+          svc.activeDeployment?.metadata?.proxyPorts?.forEach { proxy ->
+            KeyValueRow("TCP ${proxy.port}", "${proxy.host}:${proxy.publicPort}", copyable = true)
           }
           KeyValueRow("Updated", formatRelativeTime(svc.service.updatedAt))
         }
@@ -855,6 +901,54 @@ private fun EnvEditorDialog(
         val cleaned = items.filter { it.key.isNotBlank() }
         onSave(definition.copy(env = cleaned.ifEmpty { null }))
       }) { Text("Save & Deploy") }
+    },
+    dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+  )
+}
+
+@Composable
+private fun ServiceSettingsDialog(
+  definition: ServiceDefinitionDto,
+  secrets: List<SecretDto>,
+  volumes: List<VolumeDto>,
+  onDismiss: () -> Unit,
+  onSave: (ServiceDefinitionDto) -> Unit,
+) {
+  // Captured once, so a background refresh does not overwrite what is being typed.
+  val original = remember { definition }
+  val initial = remember { ServiceOptions.from(original) }
+  var options by remember { mutableStateOf(initial) }
+  val error =
+    options.inputError()
+      ?: if (options == initial) null else serviceRuleError(options.applyTo(original, initial), volumes)
+
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text("Service Settings") },
+    text = {
+      Column(
+        modifier = Modifier.verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+      ) {
+        if (original.docker != null) {
+          RegistrySecretPicker(options.registrySecret, secrets) { options = options.copy(registrySecret = it) }
+        }
+        ServiceOptionsEditor(
+          options = options,
+          onChange = { options = it },
+          isWeb = original.type.equals("WEB", true),
+          defaultPort = original.ports?.firstOrNull()?.port?.toString().orEmpty(),
+          volumes = volumes,
+          volumeLocked = initial.volumeId.isNotBlank(),
+        )
+        if (error != null) Text(error, color = MaterialTheme.colorScheme.error)
+      }
+    },
+    confirmButton = {
+      Button(
+        enabled = error == null && options != initial,
+        onClick = { onSave(options.applyTo(original, initial)) },
+      ) { Text("Save & Deploy") }
     },
     dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
   )

@@ -173,6 +173,7 @@ private fun KoyebApp(
       detail = detail,
       logsState = logsState,
       secrets = uiState.secrets,
+      volumes = uiState.volumes,
       snackbarHostState = snackbarHostState,
       onBack = vm::closeServiceDetail,
       onRefresh = { vm.refreshServiceDetail(detail.service.service.id) },
@@ -294,6 +295,8 @@ private fun KoyebApp(
               DeployScreen(
                 state = uiState,
                 onDeploy = vm::deployNewService,
+                onSearchRepositories = vm::searchRepositories,
+                onSearchBranches = vm::searchBranches,
               )
             RootTab.CONSOLE ->
               ConsoleScreen(
@@ -350,6 +353,11 @@ private fun KoyebApp(
                 onCreateDomain = vm::createDomain,
                 onRefreshDomain = vm::refreshDomain,
                 onDeleteDomain = vm::deleteDomain,
+                onPauseApp = vm::pauseApp,
+                onResumeApp = vm::resumeApp,
+                onCreateRegistrySecret = vm::createRegistrySecret,
+                onCreateVolume = vm::createVolume,
+                onDeleteVolume = vm::deleteVolume,
                 onSetThemeMode = vm::setThemeMode,
                 onSetTerminalFontSize = vm::setTerminalFontSize,
                 onSetShowHiddenFiles = vm::setShowHiddenFiles,

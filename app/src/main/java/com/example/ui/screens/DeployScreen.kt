@@ -40,6 +40,7 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -54,11 +55,18 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.data.remote.EnvVarDto
+import com.example.data.remote.HealthType
+import com.example.data.remote.RepositoryDto
+import com.example.data.remote.ServiceOptions
+import com.example.data.remote.normalizeRepository
 import com.example.data.remote.RemoteFileManager
 import com.example.ui.MainUiState
 import com.example.ui.components.ConsoleCard
 import com.example.ui.components.EnvVarEditor
 import com.example.ui.components.MonoBadge
+import com.example.ui.components.RegistrySecretPicker
+import com.example.ui.components.SearchPickerDialog
+import com.example.ui.components.ServiceOptionsEditor
 import com.example.ui.components.SectionHeader
 import com.example.ui.theme.KoyebThemeExtras
 import kotlinx.coroutines.Dispatchers
@@ -92,7 +100,10 @@ fun DeployScreen(
     port: Int,
     protocol: String,
     envVars: List<EnvVarDto>,
+    options: ServiceOptions,
   ) -> Unit,
+  onSearchRepositories: (String) -> Unit,
+  onSearchBranches: (repositoryId: String, query: String) -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val context = LocalContext.current
@@ -184,6 +195,10 @@ fun DeployScreen(
   var protocol by remember { mutableStateOf("http") }
 
   val envVars = remember { mutableStateListOf<EnvVarDto>() }
+  var options by remember(state.activeAccount?.id) { mutableStateOf(ServiceOptions()) }
+  var showRepoPicker by remember { mutableStateOf(false) }
+  var showBranchPicker by remember { mutableStateOf(false) }
+  var pickedRepository by remember(state.activeAccount?.id) { mutableStateOf<RepositoryDto?>(null) }
 
   val canDeploy =
     !state.isDeploying &&
@@ -317,8 +332,12 @@ fun DeployScreen(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
               )
+              RegistrySecretPicker(options.registrySecret, state.secrets) { options = options.copy(registrySecret = it) }
             }
             "GIT" -> {
+              OutlinedButton(onClick = { showRepoPicker = true }, modifier = Modifier.fillMaxWidth()) {
+                Text("Choose from GitHub")
+              }
               OutlinedTextField(
                 value = gitRepo,
                 onValueChange = { gitRepo = it },
@@ -334,6 +353,11 @@ fun DeployScreen(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
               )
+              // The branch list only applies while the field still shows the picked repository.
+              val repo = pickedRepository?.takeIf { repositoryAddress(it) == gitRepo }
+              if (repo != null) {
+                TextButton(onClick = { showBranchPicker = true }) { Text("Choose branch") }
+              }
               Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(
                   selected = gitBuilder == "buildpack",
@@ -495,6 +519,27 @@ fun DeployScreen(
     }
 
     item {
+      ConsoleCard {
+        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+          Text("5. Advanced (optional)", style = MaterialTheme.typography.titleMedium)
+          ServiceOptionsEditor(
+            options = options,
+            onChange = { options = it },
+            isWeb = serviceType == "WEB",
+            defaultPort = portText,
+            volumes = state.volumes,
+            onVolumePicked = { volume ->
+              selectedRegions.clear()
+              selectedRegions.add(volume.region)
+              minScale = 1
+              maxScale = 1
+            },
+          )
+        }
+      }
+    }
+
+    item {
       if (state.deployProgress.isNotBlank()) {
         Surface(
           color = MaterialTheme.colorScheme.primaryContainer,
@@ -539,6 +584,10 @@ fun DeployScreen(
             portText.toIntOrNull()?.coerceIn(1, 65535) ?: 8000,
             protocol,
             envVars.toList(),
+            // Settings that are hidden for this source or type must not be sent.
+            options.copy(registrySecret = if (sourceMode == "DOCKER") options.registrySecret else "").let {
+              if (serviceType == "WEB") it else it.copy(healthType = HealthType.DEFAULT, tcpPorts = "")
+            },
           )
         },
         enabled = canDeploy,
@@ -551,7 +600,46 @@ fun DeployScreen(
       }
     }
   }
+
+  if (showRepoPicker) {
+    SearchPickerDialog(
+      title = "GitHub repository",
+      choices = state.git.repositories,
+      label = { repositoryAddress(it).removePrefix("github.com/") },
+      isLoading = state.git.isLoading,
+      error = state.git.error,
+      emptyText = "No repositories found. Connect GitHub to Koyeb in the control panel first.",
+      onSearch = onSearchRepositories,
+      onPick = { repo ->
+        pickedRepository = repo
+        gitRepo = repositoryAddress(repo)
+        gitBranch = repo.defaultBranch.ifBlank { "main" }
+        showRepoPicker = false
+      },
+      onDismiss = { showRepoPicker = false },
+    )
+  }
+
+  val branchRepository = pickedRepository
+  if (showBranchPicker && branchRepository != null) {
+    SearchPickerDialog(
+      title = "Branch",
+      choices = state.git.branches,
+      label = { it.name },
+      isLoading = state.git.isLoading,
+      error = state.git.error,
+      emptyText = "No branches found.",
+      onSearch = { onSearchBranches(branchRepository.id, it) },
+      onPick = {
+        gitBranch = it.name
+        showBranchPicker = false
+      },
+      onDismiss = { showBranchPicker = false },
+    )
+  }
 }
+
+private fun repositoryAddress(repo: RepositoryDto): String = normalizeRepository(repo.url.ifBlank { repo.name })
 
 @Composable
 private fun ScaleStepper(

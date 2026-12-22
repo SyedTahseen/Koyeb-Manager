@@ -33,6 +33,11 @@ import com.example.data.remote.RemoteFileManager
 import com.example.data.remote.RouteDto
 import com.example.data.remote.ScalingDto
 import com.example.data.remote.SecretDto
+import com.example.data.remote.serviceRuleError
+import com.example.data.remote.VolumeDto
+import com.example.data.remote.ServiceOptions
+import com.example.data.remote.RepositoryDto
+import com.example.data.remote.BranchDto
 import com.example.data.remote.ServiceDefinitionDto
 import com.example.data.remote.hoursAgoIso
 import com.example.data.remote.normalizeRepository
@@ -49,6 +54,7 @@ import java.nio.ByteBuffer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -153,6 +159,13 @@ enum class FileSortMode {
   TYPE,
 }
 
+data class GitPickerState(
+  val repositories: List<RepositoryDto> = emptyList(),
+  val branches: List<BranchDto> = emptyList(),
+  val isLoading: Boolean = false,
+  val error: String? = null,
+)
+
 data class MainUiState(
   val currentTab: RootTab = RootTab.SERVICES,
   val accounts: List<AccountEntity> = emptyList(),
@@ -166,6 +179,8 @@ data class MainUiState(
   val domains: List<DomainDto> = emptyList(),
   val regions: List<RegionDto> = emptyList(),
   val instanceTypes: List<InstanceTypeDto> = emptyList(),
+  val volumes: List<VolumeDto> = emptyList(),
+  val git: GitPickerState = GitPickerState(),
   val searchQuery: String = "",
   val selectedFilter: String = "ALL",
   val serviceDetail: ServiceDetailState? = null,
@@ -271,6 +286,8 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
         domains = emptyList(),
         regions = emptyList(),
         instanceTypes = emptyList(),
+        volumes = emptyList(),
+        git = GitPickerState(),
         serviceDetail = null,
         dashboardError = null,
         isRefreshing = false,
@@ -388,6 +405,7 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
               domains = data.domains,
               regions = data.regions,
               instanceTypes = data.instanceTypes,
+              volumes = data.volumes,
               serviceDetail = refreshedDetail,
             )
           }
@@ -574,6 +592,7 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
     port: Int,
     protocol: String,
     envVars: List<EnvVarDto>,
+    options: ServiceOptions,
   ) {
     val token = currentToken ?: run {
       emit("Add a Koyeb account first")
@@ -583,26 +602,6 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
     viewModelScope.launch {
       _uiState.update { it.copy(isDeploying = true, deployProgress = "Preparing deployment…") }
       val result = runCatching {
-        val targetAppId =
-          if (!existingAppId.isNullOrBlank()) {
-            existingAppId
-          } else {
-            val appName = newAppName?.trim().orEmpty().ifEmpty { "$serviceName-app" }
-            _uiState.update { it.copy(deployProgress = "Creating app '$appName'…") }
-            repository.createApp(token, appName).getOrThrow().id
-          }
-
-        val archiveId =
-          if (sourceMode == "ARCHIVE") {
-            val bytes =
-              archiveBytes
-                ?: buildStarterArchive(starterTemplateName ?: "node-hello", port)
-            _uiState.update {
-              it.copy(deployProgress = "Uploading archive (${RemoteFileManager.formatFileSize(bytes.size.toLong())})…")
-            }
-            repository.uploadArchiveAndGetId(token, bytes).getOrThrow()
-          } else null
-
         val cleanEnv =
           envVars.filter { it.key.isNotBlank() && (!it.value.isNullOrEmpty() || !it.secret.isNullOrEmpty()) }
             .ifEmpty { null }
@@ -653,14 +652,38 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
                     } else null,
                 )
               } else null,
-            archive =
-              if (sourceMode == "ARCHIVE" && archiveId != null) {
-                ArchiveSourceDto(id = archiveId, buildpack = GitBuildpackDto())
-              } else null,
-          )
+          ).let { options.applyTo(it) }
+
+        // Check everything before creating the app or uploading, so a mistake leaves nothing behind.
+        (options.inputError() ?: serviceRuleError(definition, _uiState.value.volumes))?.let { error(it) }
+
+
+        val targetAppId =
+          if (!existingAppId.isNullOrBlank()) {
+            existingAppId
+          } else {
+            val appName = newAppName?.trim().orEmpty().ifEmpty { "$serviceName-app" }
+            _uiState.update { it.copy(deployProgress = "Creating app '$appName'…") }
+            repository.createApp(token, appName).getOrThrow().id
+          }
+
+        val archiveId =
+          if (sourceMode == "ARCHIVE") {
+            val bytes =
+              archiveBytes
+                ?: buildStarterArchive(starterTemplateName ?: "node-hello", port)
+            _uiState.update {
+              it.copy(deployProgress = "Uploading archive (${RemoteFileManager.formatFileSize(bytes.size.toLong())})…")
+            }
+            repository.uploadArchiveAndGetId(token, bytes).getOrThrow()
+          } else null
 
         _uiState.update { it.copy(deployProgress = "Launching service '$serviceName'…") }
-        repository.createService(token, targetAppId, definition).getOrThrow()
+        repository.createService(
+          token,
+          targetAppId,
+          definition.copy(archive = archiveId?.let { ArchiveSourceDto(id = it, buildpack = GitBuildpackDto()) }),
+        ).getOrThrow()
       }
 
       result
@@ -732,6 +755,70 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
 
   fun deleteSecret(id: String) =
     runDashboardAction("Delete secret failed", { "Secret deleted" }) { repository.deleteSecret(it, id) }
+
+  fun createRegistrySecret(name: String, provider: String, url: String, username: String, password: String) =
+    runDashboardAction("Save registry secret failed", { "Registry secret '$name' saved" }) {
+      repository.createRegistrySecret(it, name, provider, url, username, password)
+    }
+
+  fun pauseApp(appId: String) =
+    runDashboardAction("Pause app failed", { "App is pausing" }) { repository.pauseApp(it, appId) }
+
+  fun resumeApp(appId: String) =
+    runDashboardAction("Resume app failed", { "App is resuming" }) { repository.resumeApp(it, appId) }
+
+  fun createVolume(name: String, region: String, sizeGb: Long) =
+    runDashboardAction("Create volume failed", { "Volume '$name' created" }) {
+      repository.createVolume(it, name, region, sizeGb)
+    }
+
+  fun deleteVolume(id: String) =
+    runDashboardAction("Delete volume failed", { "Volume deleted" }) { repository.deleteVolume(it, id) }
+
+  private var repositoryJob: Job? = null
+  private var branchJob: Job? = null
+
+  fun searchRepositories(query: String) {
+    val token = currentToken ?: return
+    repositoryJob?.cancel()
+    repositoryJob =
+      viewModelScope.launch {
+        _uiState.update { it.copy(git = it.git.copy(isLoading = true, error = null)) }
+        delay(300) // wait for typing to pause
+        val result = repository.searchRepositories(token, query)
+        if (token != currentToken) return@launch
+        _uiState.update {
+          it.copy(
+            git = it.git.copy(
+              repositories = result.getOrDefault(emptyList()),
+              isLoading = false,
+              error = result.exceptionOrNull()?.message,
+            )
+          )
+        }
+      }
+  }
+
+  fun searchBranches(repositoryId: String, query: String) {
+    val token = currentToken ?: return
+    branchJob?.cancel()
+    branchJob =
+      viewModelScope.launch {
+        _uiState.update { it.copy(git = it.git.copy(branches = emptyList(), isLoading = true, error = null)) }
+        delay(300)
+        val result = repository.searchBranches(token, repositoryId, query)
+        if (token != currentToken) return@launch
+        _uiState.update {
+          it.copy(
+            git = it.git.copy(
+              branches = result.getOrDefault(emptyList()),
+              isLoading = false,
+              error = result.exceptionOrNull()?.message,
+            )
+          )
+        }
+      }
+  }
 
   fun createDomain(name: String, appId: String) =
     runDashboardAction("Add domain failed", { "Domain added" }) { repository.createDomain(it, name, appId) }
