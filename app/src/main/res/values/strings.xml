@@ -1,32 +1,14 @@
 <resources>
-    <string name="app_name">KoyebDeck</string>
+    <string name="app_name">Koyeb</string>
     <string name="nav_services">Services</string>
     <string name="nav_deploy">Deploy</string>
     <string name="nav_console">Console</string>
     <string name="nav_files">Files</string>
     <string name="nav_accounts">Accounts</string>
-    <string name="action_add_account">Add Account</string>
-    <string name="action_deploy">Deploy</string>
-    <string name="action_refresh">Refresh</string>
-    <string name="action_redeploy">Redeploy</string>
-    <string name="action_pause">Pause</string>
-    <string name="action_resume">Resume</string>
-    <string name="action_scale">Scale</string>
-    <string name="action_delete">Delete</string>
-    <string name="action_save">Save</string>
-    <string name="action_cancel">Cancel</string>
-    <string name="action_connect">Connect</string>
-    <string name="action_disconnect">Disconnect</string>
-    <string name="action_upload">Upload</string>
-    <string name="action_download">Download</string>
-    <string name="empty_accounts_title">Connect your Koyeb account</string>
     <string name="empty_accounts_subtitle">Add one or more Koyeb API tokens to manage services, stream logs, deploy builds, execute commands, and browse container files.</string>
-    <string name="security_note">Tokens are encrypted locally on this device using Android Keystore AES-256-GCM and sent only over HTTPS to Koyeb.</string>
-    <string name="cd_brand_logo">KoyebDeck logo</string>
-    <string name="cd_hero_banner">Serverless edge network visual</string>
+    <string name="cd_brand_logo">Koyeb logo</string>
     <string name="cd_empty_services">No services illustration</string>
     <string name="cd_account_switcher">Switch Koyeb account</string>
-    <string name="cd_toggle_theme">Toggle light or dark theme</string>
     <string name="cd_back">Navigate back</string>
     <string name="cd_refresh">Refresh data</string>
     <string name="cd_more_options">More options</string>
@@ -37,6 +19,4 @@
     <string name="cd_send_command">Run command</string>
     <string name="cd_clear_output">Clear output</string>
     <string name="cd_parent_folder">Go to parent folder</string>
-    <string name="cd_new_file">Create new file</string>
-    <string name="cd_new_folder">Create new folder</string>
 </resources>

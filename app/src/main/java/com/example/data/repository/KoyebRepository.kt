@@ -79,7 +79,6 @@ class KoyebRepository(
   private val api: KoyebApiService = KoyebHttpClient.apiService,
 ) {
   val accountsFlow: Flow<List<AccountEntity>> = dao.observeAccounts()
-  val activeAccountFlow: Flow<AccountEntity?> = dao.observeActiveAccount()
 
   fun commandHistoryFlow(accountId: Long): Flow<List<CommandHistoryEntity>> =
     dao.observeCommandHistory(accountId)
@@ -113,7 +112,7 @@ class KoyebRepository(
           // Some scoped tokens may lack org permission but can list apps
           val fallback = api.listApps(auth, limit = 1)
           if (fallback.isSuccessful) {
-            OrganizationDto(name = "Scoped API Token", plan = "API")
+            OrganizationDto()
           } else {
             throw IllegalStateException(parseError(resp))
           }
@@ -128,7 +127,7 @@ class KoyebRepository(
       runCatching {
         val cleanToken = rawToken.trim()
         val encrypted = TokenCipher.encrypt(cleanToken)
-        val finalLabel = label.trim().ifEmpty { org.name.ifEmpty { "Koyeb Account" } }
+        val finalLabel = label.trim().ifEmpty { org.name.ifEmpty { "API Token" } }
         val account =
           AccountEntity(
             label = finalLabel,

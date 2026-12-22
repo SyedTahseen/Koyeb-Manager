@@ -21,10 +21,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.Code
-import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material.icons.rounded.ViewInAr
@@ -54,6 +52,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.data.remote.EnvVarDto
+import com.example.ui.components.EnvVarEditor
 import com.example.data.remote.RemoteFileManager
 import com.example.ui.MainUiState
 import com.example.ui.components.ConsoleCard
@@ -446,17 +445,23 @@ fun DeployScreen(
           }
 
           if (serviceType == "WEB") {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-              OutlinedTextField(
-                value = portText,
-                onValueChange = { portText = it.filter(Char::isDigit).take(5) },
-                label = { Text("Port") },
-                singleLine = true,
-                modifier = Modifier.weight(1f),
-              )
-              FilterChip(selected = protocol == "http", onClick = { protocol = "http" }, label = { Text("HTTP") })
-              FilterChip(selected = protocol == "http2", onClick = { protocol = "http2" }, label = { Text("HTTP/2") })
-              FilterChip(selected = protocol == "tcp", onClick = { protocol = "tcp" }, label = { Text("TCP") })
+            OutlinedTextField(
+              value = portText,
+              onValueChange = { portText = it.filter(Char::isDigit).take(5) },
+              label = { Text("Port") },
+              singleLine = true,
+              modifier = Modifier.fillMaxWidth(),
+            )
+            Text("Protocol", style = MaterialTheme.typography.labelLarge)
+            val protocols = listOf("http" to "HTTP", "http2" to "HTTP/2", "tcp" to "TCP")
+            androidx.compose.material3.SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+              protocols.forEachIndexed { idx, (value, label) ->
+                androidx.compose.material3.SegmentedButton(
+                  selected = protocol == value,
+                  onClick = { protocol = value },
+                  shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(idx, protocols.size),
+                ) { Text(label, maxLines = 1) }
+              }
             }
           }
         }
@@ -477,32 +482,7 @@ fun DeployScreen(
               MonoBadge("${state.secrets.size} secrets")
             }
           }
-          envVars.forEachIndexed { idx, env ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-              OutlinedTextField(
-                value = env.key,
-                onValueChange = { envVars[idx] = env.copy(key = it) },
-                label = { Text("KEY") },
-                singleLine = true,
-                modifier = Modifier.weight(0.9f),
-              )
-              OutlinedTextField(
-                value = env.value.orEmpty(),
-                onValueChange = { envVars[idx] = env.copy(value = it) },
-                label = { Text("VALUE") },
-                singleLine = true,
-                modifier = Modifier.weight(1.1f),
-              )
-              IconButton(onClick = { envVars.removeAt(idx) }) {
-                Icon(Icons.Rounded.Delete, contentDescription = "Remove variable", tint = MaterialTheme.colorScheme.error)
-              }
-            }
-          }
-          OutlinedButton(onClick = { envVars.add(EnvVarDto("", "")) }) {
-            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
-            Text("Add Variable")
-          }
+          EnvVarEditor(envVars, state.secrets)
         }
       }
     }

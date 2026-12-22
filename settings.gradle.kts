@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "KoyebDeck"
+rootProject.name = "Koyeb"
 
 include(":app")

@@ -450,12 +450,6 @@ data class LogsQueryResponse(
 )
 
 @JsonClass(generateAdapter = true)
-data class LogsStreamEnvelope(
-  val result: LogEntryDto? = null,
-  val error: ApiErrorDetail? = null,
-)
-
-@JsonClass(generateAdapter = true)
 data class LogEntryDto(
   val msg: String = "",
   @param:Json(name = "created_at") val createdAt: String = "",

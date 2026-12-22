@@ -17,7 +17,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -33,7 +32,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
@@ -63,7 +61,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -85,6 +82,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.remote.EnvVarDto
+import com.example.ui.components.EnvVarEditor
 import com.example.data.remote.InstanceTypeScopeDto
 import com.example.data.remote.ScalingDto
 import com.example.data.remote.SecretDto
@@ -202,19 +200,19 @@ fun ServiceDetailScreen(
           MonoBadge(svc.service.type.ifBlank { "WEB" })
         }
 
+        Button(
+          onClick = { onRedeploy(true) },
+          modifier = Modifier.fillMaxWidth().height(52.dp).testTag("detail_redeploy_button"),
+        ) {
+          Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+          Spacer(Modifier.width(8.dp))
+          Text("Redeploy")
+        }
         Row(
           modifier = Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.spacedBy(8.dp),
           verticalAlignment = Alignment.CenterVertically,
         ) {
-          Button(
-            onClick = { onRedeploy(true) },
-            modifier = Modifier.weight(1f).height(52.dp).testTag("detail_redeploy_button"),
-          ) {
-            Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text("Redeploy")
-          }
           OutlinedButton(
             onClick = { if (isPaused) onResume() else onPause() },
             modifier = Modifier.weight(1f).height(52.dp).testTag("detail_pause_resume_button"),
@@ -244,9 +242,10 @@ fun ServiceDetailScreen(
         }
       }
 
-      TabRow(
+      androidx.compose.material3.ScrollableTabRow(
         selectedTabIndex = selectedTab,
         containerColor = MaterialTheme.colorScheme.background,
+        edgePadding = 8.dp,
       ) {
         tabs.forEachIndexed { idx, title ->
           Tab(
@@ -595,10 +594,10 @@ private fun InstancesSubTab(
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
               Button(
                 onClick = { onOpenConsole(inst.id) },
-                modifier = Modifier.weight(1f).height(48.dp),
+                modifier = Modifier.fillMaxWidth().height(48.dp),
               ) {
                 Icon(Icons.Rounded.Terminal, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
@@ -606,7 +605,7 @@ private fun InstancesSubTab(
               }
               OutlinedButton(
                 onClick = { onOpenFiles(inst.id) },
-                modifier = Modifier.weight(1f).height(48.dp),
+                modifier = Modifier.fillMaxWidth().height(48.dp),
               ) {
                 Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
@@ -829,45 +828,7 @@ private fun EnvEditorDialog(
         modifier = Modifier.verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
-        items.forEachIndexed { idx, env ->
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-          ) {
-            OutlinedTextField(
-              value = env.key,
-              onValueChange = { items[idx] = env.copy(key = it) },
-              label = { Text("KEY") },
-              singleLine = true,
-              modifier = Modifier.weight(0.9f),
-            )
-            OutlinedTextField(
-              value = env.secret ?: env.value.orEmpty(),
-              onValueChange = {
-                items[idx] = if (env.secret != null) env.copy(secret = it, value = null) else env.copy(value = it, secret = null)
-              },
-              label = { Text(if (env.secret != null) "SECRET" else "VALUE") },
-              singleLine = true,
-              modifier = Modifier.weight(1.1f),
-            )
-            IconButton(onClick = { items.removeAt(idx) }) {
-              Icon(Icons.Rounded.Delete, contentDescription = "Remove variable", tint = MaterialTheme.colorScheme.error)
-            }
-          }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          OutlinedButton(onClick = { items.add(EnvVarDto(key = "", value = "")) }) {
-            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(4.dp))
-            Text("Add Var")
-          }
-          if (secrets.isNotEmpty()) {
-            OutlinedButton(onClick = { items.add(EnvVarDto(key = "", secret = secrets.first().name)) }) {
-              Text("+ Secret")
-            }
-          }
-        }
+        EnvVarEditor(items, secrets)
       }
     },
     confirmButton = {

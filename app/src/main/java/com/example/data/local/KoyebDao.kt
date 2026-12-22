@@ -13,14 +13,8 @@ interface KoyebDao {
   @Query("SELECT * FROM koyeb_accounts ORDER BY isActive DESC, createdAt DESC")
   fun observeAccounts(): Flow<List<AccountEntity>>
 
-  @Query("SELECT * FROM koyeb_accounts WHERE isActive = 1 LIMIT 1")
-  fun observeActiveAccount(): Flow<AccountEntity?>
-
   @Query("SELECT * FROM koyeb_accounts WHERE id = :id LIMIT 1")
   suspend fun getAccountById(id: Long): AccountEntity?
-
-  @Query("SELECT COUNT(*) FROM koyeb_accounts")
-  suspend fun getAccountCount(): Int
 
   @Insert(onConflict = OnConflictStrategy.REPLACE)
   suspend fun insertAccount(account: AccountEntity): Long

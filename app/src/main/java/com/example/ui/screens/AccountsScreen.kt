@@ -1,6 +1,5 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,7 +40,6 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
@@ -57,11 +55,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import com.example.R
 import com.example.data.local.AccountEntity
 import com.example.data.local.ThemeMode
 import com.example.data.local.UserPreferences
@@ -71,7 +67,6 @@ import com.example.ui.components.MonoBadge
 import com.example.ui.components.StatusPill
 import com.example.ui.components.formatRelativeTime
 import com.example.ui.theme.JetBrainsMonoFontFamily
-import com.example.ui.theme.KoyebThemeExtras
 
 @Composable
 fun AccountsScreen(
@@ -204,19 +199,6 @@ private fun AccountsListPane(
               Icon(Icons.Rounded.Delete, contentDescription = "Remove account", tint = MaterialTheme.colorScheme.error)
             }
           }
-        }
-      }
-    }
-
-    item {
-      Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, KoyebThemeExtras.status.border),
-      ) {
-        Row(modifier = Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-          Icon(Icons.Rounded.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-          Text(stringResource(R.string.security_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
       }
     }

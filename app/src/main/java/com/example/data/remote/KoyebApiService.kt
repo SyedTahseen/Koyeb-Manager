@@ -31,13 +31,6 @@ interface KoyebApiService {
     @Body request: CreateAppRequest,
   ): Response<AppResponse>
 
-  @PATCH("v1/apps/{id}")
-  suspend fun updateApp(
-    @Header("Authorization") auth: String,
-    @Path("id") id: String,
-    @Body request: CreateAppRequest,
-  ): Response<AppResponse>
-
   @DELETE("v1/apps/{id}")
   suspend fun deleteApp(
     @Header("Authorization") auth: String,
@@ -52,12 +45,6 @@ interface KoyebApiService {
     @Query("limit") limit: Int = 100,
     @Query("offset") offset: Int = 0,
   ): Response<ServicesListResponse>
-
-  @GET("v1/services/{id}")
-  suspend fun getService(
-    @Header("Authorization") auth: String,
-    @Path("id") id: String,
-  ): Response<ServiceResponse>
 
   @POST("v1/services")
   suspend fun createService(
@@ -105,12 +92,6 @@ interface KoyebApiService {
     @Query("app_id") appId: String? = null,
     @Query("limit") limit: Int = 30,
   ): Response<DeploymentsListResponse>
-
-  @GET("v1/deployments/{id}")
-  suspend fun getDeployment(
-    @Header("Authorization") auth: String,
-    @Path("id") id: String,
-  ): Response<DeploymentResponse>
 
   @POST("v1/deployments/{id}/cancel")
   suspend fun cancelDeployment(

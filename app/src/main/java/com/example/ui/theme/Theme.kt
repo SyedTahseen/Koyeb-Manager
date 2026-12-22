@@ -129,7 +129,7 @@ private val KoyebShapes =
   )
 
 @Composable
-fun KoyebDeckTheme(
+fun KoyebTheme(
   darkTheme: Boolean = isSystemInDarkTheme(),
   content: @Composable () -> Unit,
 ) {

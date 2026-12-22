@@ -26,7 +26,6 @@ data class ExecResult(
 ) {
   val stdoutText: String get() = String(stdout, Charsets.UTF_8)
   val stderrText: String get() = String(stderr, Charsets.UTF_8)
-  val isSuccess: Boolean get() = errorMessage == null && exitCode == 0
 }
 
 sealed interface TerminalEvent {
@@ -71,28 +70,6 @@ object KoyebExecClient {
             "body",
             JSONObject().apply {
               put("stdin", JSONObject().put("data", encoded))
-            },
-          )
-        }
-      return webSocket.send(payload.toString())
-    }
-
-    fun resize(cols: Int, rows: Int): Boolean {
-      if (closedFlag.get()) return false
-      val payload =
-        JSONObject().apply {
-          put("id", instanceId)
-          put("id_type", "INSTANCE_ID")
-          put(
-            "body",
-            JSONObject().apply {
-              put(
-                "tty_size",
-                JSONObject().apply {
-                  put("width", cols.coerceIn(20, 300))
-                  put("height", rows.coerceIn(10, 150))
-                },
-              )
             },
           )
         }

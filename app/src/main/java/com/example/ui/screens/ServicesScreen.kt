@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CloudQueue
 import androidx.compose.foundation.layout.width
@@ -9,7 +10,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -17,33 +17,24 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Public
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -56,27 +47,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.repository.EnrichedService
 import com.example.ui.MainUiState
 import com.example.ui.components.ConsoleCard
-import com.example.ui.components.MonoBadge
 import com.example.ui.components.StatusPill
 import com.example.ui.components.formatRelativeTime
 import com.example.ui.components.openUrlInBrowser
 import com.example.ui.theme.KoyebThemeExtras
-import com.example.ui.theme.SpaceGroteskFontFamily
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun ServicesScreen(
   state: MainUiState,
@@ -97,17 +82,6 @@ fun ServicesScreen(
   var confirmDeleteService by remember { mutableStateOf<EnrichedService?>(null) }
 
   val healthyCount = state.services.count { it.service.status.equals("HEALTHY", true) }
-  val deployingCount =
-    state.services.count { s ->
-      val st = s.service.status.uppercase()
-      st.contains("STARTING") || st.contains("DEPLOY") || st.contains("RESUM") || st.contains("BUILD")
-    }
-  val attentionCount =
-    state.services.count { s ->
-      val st = s.service.status.uppercase()
-      st.contains("PAUS") || st.contains("ERROR") || st.contains("DEGRADED") || st.contains("UNHEALTHY")
-    }
-  val activeRegionsCount = state.services.flatMap { it.regions }.distinct().size
 
   val filteredServices =
     remember(state.services, state.searchQuery, state.selectedFilter) {
@@ -136,21 +110,16 @@ fun ServicesScreen(
 
   val statusColors = KoyebThemeExtras.status
 
+  PullToRefreshBox(
+    isRefreshing = state.isRefreshing,
+    onRefresh = onRefresh,
+    modifier = modifier.fillMaxSize(),
+  ) {
   LazyColumn(
-    modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+    modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
-    if (state.isRefreshing) {
-      item {
-        LinearProgressIndicator(
-          modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)),
-          color = MaterialTheme.colorScheme.primary,
-          trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        )
-      }
-    }
-
     // Summary + new
     item {
       Row(
@@ -301,6 +270,7 @@ fun ServicesScreen(
         )
       }
     }
+  }
   }
 
   confirmDeleteService?.let { svc ->

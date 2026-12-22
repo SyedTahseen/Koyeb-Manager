@@ -8,10 +8,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -21,7 +17,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,18 +35,13 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.ManageAccounts
 import androidx.compose.material.icons.outlined.RocketLaunch
 import androidx.compose.material.icons.outlined.Terminal
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CloudQueue
-import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.ManageAccounts
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -63,8 +53,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -93,7 +81,7 @@ import com.example.ui.screens.FilesScreen
 import com.example.ui.screens.OnboardingHeroScreen
 import com.example.ui.screens.ServiceDetailScreen
 import com.example.ui.screens.ServicesScreen
-import com.example.ui.theme.KoyebDeckTheme
+import com.example.ui.theme.KoyebTheme
 
 class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -108,8 +96,8 @@ class MainActivity : ComponentActivity() {
           ThemeMode.LIGHT -> false
           ThemeMode.SYSTEM -> isSystemInDarkTheme()
         }
-      KoyebDeckTheme(darkTheme = darkTheme) {
-        KoyebDeckApp(vm = vm, darkTheme = darkTheme)
+      KoyebTheme(darkTheme = darkTheme) {
+        KoyebApp(vm = vm, darkTheme = darkTheme)
       }
     }
   }
@@ -136,7 +124,7 @@ private val bottomItems = navItems.filter { it.tab != RootTab.DEPLOY }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun KoyebDeckApp(
+private fun KoyebApp(
   vm: KoyebViewModel,
   darkTheme: Boolean,
 ) {
@@ -216,13 +204,14 @@ private fun KoyebDeckApp(
           containerColor = MaterialTheme.colorScheme.surface,
           header = {
             Image(
-              painter = painterResource(R.drawable.ic_koyebdeck_mark),
+              painter = painterResource(R.drawable.ic_koyeb_logo),
               contentDescription = stringResource(R.string.cd_brand_logo),
               modifier =
                 Modifier
                   .padding(vertical = 8.dp)
                   .size(36.dp)
-                  .clip(RoundedCornerShape(10.dp)),
+                  .background(androidx.compose.ui.graphics.Color.White, androidx.compose.foundation.shape.CircleShape)
+                  .padding(2.dp),
             )
           },
         ) {
@@ -272,9 +261,6 @@ private fun KoyebDeckApp(
               style = MaterialTheme.typography.headlineSmall,
               modifier = Modifier.weight(1f),
             )
-            IconButton(onClick = vm::refreshDashboard, modifier = Modifier.testTag("top_refresh_button")) {
-              Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.cd_refresh))
-            }
             AccountSwitcherChip(
               label = uiState.activeAccount?.label ?: "Koyeb",
               plan = "",

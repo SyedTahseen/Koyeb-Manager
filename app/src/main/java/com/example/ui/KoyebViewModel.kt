@@ -267,12 +267,6 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
     viewModelScope.launch { prefsRepo.setThemeMode(mode) }
   }
 
-  fun toggleLightDark() {
-    val current = preferences.value.themeMode
-    val next = if (current == ThemeMode.DARK) ThemeMode.LIGHT else ThemeMode.DARK
-    setThemeMode(next)
-  }
-
   fun setTerminalFontSize(sp: Int) {
     viewModelScope.launch { prefsRepo.setTerminalFontSize(sp) }
   }
@@ -709,7 +703,7 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
                       self.send_response(200)
                       self.send_header('Content-type', 'text/plain')
                       self.end_headers()
-                      self.wfile.write(b'Hello from KoyebDeck Python service!')
+                      self.wfile.write(b'Hello from Koyeb Python service!')
               port = int(os.environ.get('PORT', '$port'))
               HTTPServer(('0.0.0.0', port), Handler).serve_forever()
               """.trimIndent().toByteArray(),
@@ -719,7 +713,7 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
           mapOf(
             "package.json" to
               """
-              {"name":"koyebdeck-app","version":"1.0.0","scripts":{"start":"node server.js"}}
+              {"name":"koyeb-app","version":"1.0.0","scripts":{"start":"node server.js"}}
               """.trimIndent().toByteArray(),
             "server.js" to
               """
@@ -727,7 +721,7 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
               const port = process.env.PORT || $port;
               http.createServer((req, res) => {
                 res.writeHead(200, {'Content-Type': 'text/plain'});
-                res.end('Hello from KoyebDeck Node service!\n');
+                res.end('Hello from Koyeb Node service!\n');
               }).listen(port, '0.0.0.0', () => console.log('Listening on ' + port));
               """.trimIndent().toByteArray(),
           )

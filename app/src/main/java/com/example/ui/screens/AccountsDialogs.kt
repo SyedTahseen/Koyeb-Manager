@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Button
 import androidx.compose.ui.platform.testTag
@@ -19,23 +18,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ContentPaste
-import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Key
-import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.RocketLaunch
-import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
@@ -45,7 +37,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -56,17 +47,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.Color
 import com.example.R
 import com.example.data.local.AccountEntity
 import com.example.ui.components.MonoBadge
@@ -85,14 +74,13 @@ fun OnboardingHeroScreen(
     verticalArrangement = Arrangement.Center,
     horizontalAlignment = Alignment.CenterHorizontally,
   ) {
-    Box(
-      modifier = Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh),
-      contentAlignment = Alignment.Center,
-    ) {
-      Icon(Icons.Rounded.CloudDone, contentDescription = stringResource(R.string.cd_brand_logo), tint = MaterialTheme.colorScheme.onSurface)
-    }
+    Image(
+      painter = painterResource(R.drawable.ic_koyeb_logo),
+      contentDescription = stringResource(R.string.cd_brand_logo),
+      modifier = Modifier.size(72.dp).background(Color.White, CircleShape).padding(3.dp),
+    )
     Spacer(Modifier.height(24.dp))
-    Text("KoyebDeck", style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onBackground)
+    Text("Koyeb", style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onBackground)
     Spacer(Modifier.height(8.dp))
     Text(
       text = stringResource(R.string.empty_accounts_subtitle),
@@ -105,53 +93,7 @@ fun OnboardingHeroScreen(
       onClick = onAddAccount,
       modifier = Modifier.fillMaxWidth().height(52.dp).testTag("onboarding_add_account_button"),
     ) { Text("Connect API token", style = MaterialTheme.typography.titleMedium) }
-    TextButton(onClick = { openUrlInBrowser(context, "https://app.koyeb.com/account/api") }) { Text("Get a token from Koyeb") }
-    Spacer(Modifier.height(16.dp))
-    Text(
-      text = stringResource(R.string.security_note),
-      style = MaterialTheme.typography.bodySmall,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
-      textAlign = TextAlign.Center,
-    )
-  }
-}
-
-@Composable
-private fun FeatureHighlightRow(
-  icon: ImageVector,
-  title: String,
-  description: String,
-) {
-  Row(
-    modifier =
-      Modifier
-        .fillMaxWidth()
-        .clip(MaterialTheme.shapes.medium)
-        .background(MaterialTheme.colorScheme.surface)
-        .border(1.dp, KoyebThemeExtras.status.border.copy(alpha = 0.7f), MaterialTheme.shapes.medium)
-        .padding(12.dp),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(12.dp),
-  ) {
-    Box(
-      modifier =
-        Modifier
-          .size(40.dp)
-          .clip(RoundedCornerShape(10.dp))
-          .background(MaterialTheme.colorScheme.primaryContainer),
-      contentAlignment = Alignment.Center,
-    ) {
-      Icon(
-        imageVector = icon,
-        contentDescription = null,
-        tint = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.size(20.dp),
-      )
-    }
-    Column(modifier = Modifier.weight(1f)) {
-      Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
-      Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
+    TextButton(onClick = { openUrlInBrowser(context, "https://app.koyeb.com/settings/api") }) { Text("Get a token from Koyeb") }
   }
 }
 
@@ -178,11 +120,6 @@ fun AddAccountDialog(
     },
     text = {
       Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(
-          "Your token is verified against Koyeb's API and encrypted locally with Android Keystore.",
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
         OutlinedTextField(
           value = label,
           onValueChange = { label = it },
@@ -219,7 +156,7 @@ fun AddAccountDialog(
           modifier = Modifier.fillMaxWidth().testTag("account_token_input"),
         )
         TextButton(
-          onClick = { openUrlInBrowser(context, "https://app.koyeb.com/account/api") },
+          onClick = { openUrlInBrowser(context, "https://app.koyeb.com/settings/api") },
           modifier = Modifier.align(Alignment.Start),
         ) {
           Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(14.dp))
