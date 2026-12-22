@@ -1,20 +1,25 @@
 package com.example.ui.screens
 
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CloudQueue
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -24,7 +29,6 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -36,8 +40,6 @@ import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -149,15 +151,23 @@ fun ServicesScreen(
       }
     }
 
-    // Metrics Strip
+    // Summary + new
     item {
       Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
       ) {
-        MetricTile("Healthy", healthyCount.toString(), statusColors.healthy, Modifier.weight(1f))
-        MetricTile("Deploying", deployingCount.toString(), statusColors.warning, Modifier.weight(1f))
-        MetricTile("Paused/Err", attentionCount.toString(), statusColors.error, Modifier.weight(1f))
+        Text(
+          text = "${state.services.size} services · $healthyCount healthy",
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Button(onClick = onDeployClick, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)) {
+          Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+          Spacer(Modifier.width(6.dp))
+          Text("New")
+        }
       }
     }
 
@@ -192,7 +202,7 @@ fun ServicesScreen(
       OutlinedTextField(
         value = state.searchQuery,
         onValueChange = onSearchChange,
-        placeholder = { Text("Search services, apps, domains, images…") },
+        placeholder = { Text("Search services") },
         leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, modifier = Modifier.size(20.dp)) },
         trailingIcon = {
           if (state.searchQuery.isNotEmpty()) {
@@ -236,12 +246,7 @@ fun ServicesScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
           ) {
-            Image(
-              painter = painterResource(R.drawable.img_empty_services),
-              contentDescription = stringResource(R.string.cd_empty_services),
-              contentScale = ContentScale.Crop,
-              modifier = Modifier.size(160.dp).clip(MaterialTheme.shapes.large),
-            )
+            Icon(Icons.Rounded.CloudQueue, contentDescription = stringResource(R.string.cd_empty_services), modifier = Modifier.size(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
               text = if (state.services.isEmpty()) "No services deployed yet" else "No matching services",
               style = MaterialTheme.typography.titleLarge,
@@ -322,46 +327,6 @@ fun ServicesScreen(
 }
 
 @Composable
-private fun MetricTile(
-  label: String,
-  value: String,
-  accent: Color,
-  modifier: Modifier = Modifier,
-) {
-  Surface(
-    modifier = modifier,
-    shape = MaterialTheme.shapes.medium,
-    color = MaterialTheme.colorScheme.surface,
-    border = BorderStroke(1.dp, KoyebThemeExtras.status.border.copy(alpha = 0.8f)),
-  ) {
-    Column(
-      modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-      verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Box(
-          modifier = Modifier.size(6.dp).clip(RoundedCornerShape(99.dp)).background(accent),
-        )
-        Text(
-          text = label,
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-          maxLines = 1,
-          overflow = TextOverflow.Ellipsis,
-        )
-      }
-      Text(
-        text = value,
-        fontFamily = SpaceGroteskFontFamily,
-        fontWeight = FontWeight.Bold,
-        style = MaterialTheme.typography.headlineSmall,
-        color = MaterialTheme.colorScheme.onSurface,
-      )
-    }
-  }
-}
-
-@Composable
 private fun ServiceCard(
   item: EnrichedService,
   onClick: () -> Unit,
@@ -376,173 +341,70 @@ private fun ServiceCard(
   var menuExpanded by remember { mutableStateOf(false) }
   val isPaused = item.service.status.uppercase().contains("PAUS")
   val hasInstance = item.instances.isNotEmpty()
+  val meta =
+    listOf(item.instanceType.takeIf { it != "—" }, item.regions.firstOrNull()?.uppercase(), item.primaryDomain.takeIf { it.isNotBlank() })
+      .filterNotNull()
+      .joinToString("  ·  ")
 
-  ConsoleCard(
-    onClick = onClick,
-    modifier = Modifier.testTag("service_card_${item.service.name}"),
-  ) {
-    Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.SpaceBetween,
-      ) {
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-          Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-              text = item.service.name,
-              style = MaterialTheme.typography.titleLarge,
-              color = MaterialTheme.colorScheme.onSurface,
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis,
-              modifier = Modifier.weight(1f, fill = false),
-            )
-            MonoBadge(
-              text = item.service.type.ifBlank { "WEB" },
-              containerColor = MaterialTheme.colorScheme.secondaryContainer,
-              contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-            )
-          }
+  ConsoleCard(onClick = onClick, modifier = Modifier.testTag("service_card_${item.service.name}")) {
+    Column(modifier = Modifier.padding(start = 18.dp, end = 6.dp, top = 14.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+      Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+        Column(modifier = Modifier.weight(1f).padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+          Text(item.service.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
           Text(
-            text = "${item.appName} • ${item.sourceLabel}",
+            "${item.appName} · ${item.sourceLabel}",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
           )
         }
-
         Box {
           IconButton(onClick = { menuExpanded = true }) {
-            Icon(
-              Icons.Rounded.MoreVert,
-              contentDescription = stringResource(R.string.cd_more_options),
-              tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.cd_more_options), tint = MaterialTheme.colorScheme.onSurfaceVariant)
           }
           DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-            DropdownMenuItem(
-              text = { Text("Redeploy") },
-              leadingIcon = { Icon(Icons.Rounded.Refresh, contentDescription = null) },
-              onClick = {
-                menuExpanded = false
-                onRedeploy()
-              },
-            )
+            DropdownMenuItem(text = { Text("Redeploy") }, onClick = { menuExpanded = false; onRedeploy() })
             if (isPaused) {
-              DropdownMenuItem(
-                text = { Text("Resume") },
-                leadingIcon = { Icon(Icons.Rounded.PlayArrow, contentDescription = null) },
-                onClick = {
-                  menuExpanded = false
-                  onResume()
-                },
-              )
+              DropdownMenuItem(text = { Text("Resume") }, onClick = { menuExpanded = false; onResume() })
             } else {
-              DropdownMenuItem(
-                text = { Text("Pause") },
-                leadingIcon = { Icon(Icons.Rounded.Pause, contentDescription = null) },
-                onClick = {
-                  menuExpanded = false
-                  onPause()
-                },
-              )
+              DropdownMenuItem(text = { Text("Pause") }, onClick = { menuExpanded = false; onPause() })
+            }
+            if (hasInstance) {
+              DropdownMenuItem(text = { Text("Console") }, onClick = { menuExpanded = false; onConsole() })
+              DropdownMenuItem(text = { Text("Files") }, onClick = { menuExpanded = false; onFiles() })
+            }
+            if (item.publicUrl != null) {
+              DropdownMenuItem(text = { Text("Open in browser") }, onClick = { menuExpanded = false; onOpenUrl() })
             }
             DropdownMenuItem(
               text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
-              leadingIcon = { Icon(Icons.Rounded.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
-              onClick = {
-                menuExpanded = false
-                onDelete()
-              },
+              onClick = { menuExpanded = false; onDelete() },
             )
           }
         }
       }
-
       Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().padding(end = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
       ) {
         StatusPill(item.service.status)
         Text(
-          text = "Updated ${formatRelativeTime(item.service.updatedAt)}",
-          style = MaterialTheme.typography.labelSmall,
+          formatRelativeTime(item.service.updatedAt),
+          style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
       }
-
-      // Regions, Instance Type, and Public URL bar
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-      ) {
-        Row(
-          horizontalArrangement = Arrangement.spacedBy(6.dp),
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          MonoBadge(item.instanceType)
-          item.regions.take(3).forEach { reg ->
-            MonoBadge(reg.uppercase())
-          }
-          if (item.instances.isNotEmpty()) {
-            MonoBadge("${item.instances.size} inst")
-          }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-          if (hasInstance) {
-            IconButton(onClick = onConsole) {
-              Icon(
-                Icons.Rounded.Terminal,
-                contentDescription = "Open console",
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(19.dp),
-              )
-            }
-            IconButton(onClick = onFiles) {
-              Icon(
-                Icons.Rounded.FolderOpen,
-                contentDescription = "Browse files",
-                tint = MaterialTheme.colorScheme.secondary,
-                modifier = Modifier.size(19.dp),
-              )
-            }
-          }
-          if (item.publicUrl != null) {
-            IconButton(onClick = onOpenUrl) {
-              Icon(
-                Icons.Rounded.OpenInNew,
-                contentDescription = stringResource(R.string.cd_open_url),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp),
-              )
-            }
-          }
-        }
-      }
-
-      if (item.primaryDomain.isNotBlank()) {
-        Row(
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(6.dp),
-          modifier =
-            Modifier
-              .fillMaxWidth()
-              .clip(RoundedCornerShape(8.dp))
-              .background(MaterialTheme.colorScheme.surfaceContainer)
-              .padding(horizontal = 10.dp, vertical = 6.dp),
-        ) {
-          Icon(Icons.Rounded.Public, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
-          Text(
-            text = item.primaryDomain,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-          )
-        }
+      if (meta.isNotBlank()) {
+        Text(
+          meta,
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+          modifier = Modifier.padding(end = 12.dp),
+        )
       }
     }
   }

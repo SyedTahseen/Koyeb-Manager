@@ -2,65 +2,65 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Dark Obsidian Cloud Console Palette
-val ObsidianBg = Color(0xFF27262C)
-val ObsidianSurface = Color(0xFF0B0B0D)
-val ObsidianSurfaceVariant = Color(0xFF151518)
-val ObsidianSurfaceHigh = Color(0xFF1F1F24)
-val ObsidianOutline = Color(0xFF302F36)
-val ObsidianOutlineSubtle = Color(0xFF242329)
+// Dark: neutral graphite, one near-white accent, muted status colors
+val ObsidianBg = Color(0xFF0A0A0B)
+val ObsidianSurface = Color(0xFF111113)
+val ObsidianSurfaceVariant = Color(0xFF18181B)
+val ObsidianSurfaceHigh = Color(0xFF202024)
+val ObsidianOutline = Color(0xFF27272A)
+val ObsidianOutlineSubtle = Color(0xFF1D1D20)
 
-val MintEmerald = Color(0xFF3DD6A0)
-val MintEmeraldDim = Color(0xFF0A3A2B)
-val OnMintEmerald = Color(0xFF042318)
+val MintEmerald = Color(0xFF3FCF8E)
+val MintEmeraldDim = Color(0xFF0F2A20)
+val OnMintEmerald = Color(0xFF04140D)
 
-val SkyCyan = Color(0xFF38BDF8)
-val SkyCyanDim = Color(0xFF0C2E42)
-val OnSkyCyan = Color(0xFF032133)
+val SkyCyan = Color(0xFF60A5FA)
+val SkyCyanDim = Color(0xFF14233A)
+val OnSkyCyan = Color(0xFF0A1424)
 
-val VioletAccent = Color(0xFF818CF8)
-val VioletDim = Color(0xFF1E2242)
+val VioletAccent = Color(0xFF8B8BF5)
+val VioletDim = Color(0xFF1E1E3A)
 
-val AmberWarn = Color(0xFFF59E0B)
-val AmberWarnDim = Color(0xFF3A280A)
-val CoralError = Color(0xFFF43F5E)
-val CoralErrorDim = Color(0xFF3E1420)
+val AmberWarn = Color(0xFFF5A524)
+val AmberWarnDim = Color(0xFF2B2108)
+val CoralError = Color(0xFFF87171)
+val CoralErrorDim = Color(0xFF2D1416)
 
-val SlateTextPrimary = Color(0xFFF1F5F9)
-val SlateTextSecondary = Color(0xFF94A3B8)
-val SlateTextTertiary = Color(0xFF64748B)
+val SlateTextPrimary = Color(0xFFEDEDEF)
+val SlateTextSecondary = Color(0xFFA1A1AA)
+val SlateTextTertiary = Color(0xFF71717A)
 
-// Light Crisp Cloud Console Palette
-val PaperBg = Color(0xFFF3F6FA)
+val VioletPrimary = Color(0xFFEDEDEF)
+val OnVioletPrimary = Color(0xFF0A0A0B)
+val VioletPrimaryDim = Color(0xFF26262B)
+
+// Light
+val PaperBg = Color(0xFFFAFAFA)
 val PaperSurface = Color(0xFFFFFFFF)
-val PaperSurfaceVariant = Color(0xFFEAF0F7)
-val PaperSurfaceHigh = Color(0xFFE1E8F2)
-val PaperOutline = Color(0xFFD2DCEB)
+val PaperSurfaceVariant = Color(0xFFF4F4F5)
+val PaperSurfaceHigh = Color(0xFFE9E9EC)
+val PaperOutline = Color(0xFFE4E4E7)
 
-val DeepEmerald = Color(0xFF059669)
-val DeepEmeraldContainer = Color(0xFFD1FAE5)
-val OnDeepEmeraldContainer = Color(0xFF064E3B)
+val DeepEmerald = Color(0xFF16A34A)
+val DeepEmeraldContainer = Color(0xFFDCFCE7)
+val OnDeepEmeraldContainer = Color(0xFF14532D)
 
-val DeepSky = Color(0xFF0284C7)
-val DeepSkyContainer = Color(0xFFE0F2FE)
-val OnDeepSkyContainer = Color(0xFF0C4A6E)
+val DeepSky = Color(0xFF2563EB)
+val DeepSkyContainer = Color(0xFFDBEAFE)
+val OnDeepSkyContainer = Color(0xFF1E3A8A)
 
 val DeepAmber = Color(0xFFD97706)
-val DeepCoral = Color(0xFFE11D48)
+val DeepCoral = Color(0xFFDC2626)
 
-val InkTextPrimary = Color(0xFF0F172A)
-val InkTextSecondary = Color(0xFF475569)
+val InkTextPrimary = Color(0xFF18181B)
+val InkTextSecondary = Color(0xFF52525B)
 
-// Terminal Surface (always high-contrast obsidian)
-val TerminalBg = Color(0xFF090C11)
-val TerminalSurface = Color(0xFF10151F)
-val TerminalGreen = Color(0xFF34D399)
-val TerminalCyan = Color(0xFF38BDF8)
+// Terminal
+val TerminalBg = Color(0xFF0A0A0B)
+val TerminalSurface = Color(0xFF111113)
+val TerminalGreen = Color(0xFF4ADE80)
+val TerminalCyan = Color(0xFF60A5FA)
 val TerminalAmber = Color(0xFFFBBF24)
-val TerminalRed = Color(0xFFFB7185)
-val TerminalText = Color(0xFFE2E8F0)
-val TerminalMuted = Color(0xFF64748B)
-
-val VioletPrimary = Color(0xFF9B8CF0)
-val OnVioletPrimary = Color(0xFF1A1236)
-val VioletPrimaryDim = Color(0xFF2A2450)
+val TerminalRed = Color(0xFFF87171)
+val TerminalText = Color(0xFFE4E4E7)
+val TerminalMuted = Color(0xFF71717A)

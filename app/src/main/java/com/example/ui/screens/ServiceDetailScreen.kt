@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.ui.components.UsageRow
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -11,8 +12,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.padding
-import com.example.ui.components.UsageStat
-import com.example.ui.components.ResourceRing
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -345,29 +344,25 @@ private fun OverviewSubTab(detail: ServiceDetailState, onOpenEnvEditor: () -> Un
     item {
       val usage = detail.usage
       ConsoleCard {
-        Column(
-          modifier = Modifier.padding(22.dp).fillMaxWidth(),
-          verticalArrangement = Arrangement.spacedBy(16.dp),
-          horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-          Row(Modifier.fillMaxWidth()) {
-            UsageStat("CPU", usage?.let { "%.0f%%".format(it.cpuPercent) } ?: "—", "", MaterialTheme.colorScheme.primary, Modifier.weight(1f))
-            UsageStat(
-              "Memory",
-              usage?.let { "%.0f MB".format(it.memoryMb) } ?: "—",
-              usage?.memoryLimitMb?.let { "of %.0f MB".format(it) }.orEmpty(),
-              MaterialTheme.colorScheme.secondary,
-              Modifier.weight(1f),
-            )
-          }
-          ResourceRing(usage?.memoryLimitMb?.takeIf { it > 0 }?.let { (usage.memoryMb / it).toFloat() }, "MEMORY")
+        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+          Text("Usage", style = MaterialTheme.typography.titleMedium)
+          UsageRow(
+            "CPU",
+            usage?.let { "%.0f%%".format(it.cpuPercent) } ?: "—",
+            usage?.let { (it.cpuPercent / 100.0).toFloat() },
+          )
+          UsageRow(
+            "Memory",
+            usage?.let { u -> "%.0f MB".format(u.memoryMb) + (u.memoryLimitMb?.let { " / %.0f MB".format(it) } ?: "") } ?: "—",
+            usage?.let { u -> u.memoryLimitMb?.takeIf { it > 0 }?.let { (u.memoryMb / it).toFloat() } },
+          )
         }
       }
     }
 
     item {
       ConsoleCard {
-        Column(modifier = Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
           Text("Runtime Configuration", style = MaterialTheme.typography.titleMedium)
           KeyValueRow("Service ID", svc.service.id, copyable = true)
           KeyValueRow("App ID", svc.service.appId, copyable = true)

@@ -1,8 +1,14 @@
 package com.example
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.Color
@@ -126,6 +132,8 @@ private val navItems =
     NavItem(RootTab.ACCOUNTS, R.string.nav_accounts, Icons.Rounded.ManageAccounts, Icons.Outlined.ManageAccounts, "nav_accounts"),
   )
 
+private val bottomItems = navItems.filter { it.tab != RootTab.DEPLOY }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun KoyebDeckApp(
@@ -197,6 +205,8 @@ private fun KoyebDeckApp(
     return
   }
 
+  BackHandler(enabled = uiState.currentTab == RootTab.DEPLOY) { vm.selectTab(RootTab.SERVICES) }
+
   BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
     val useRail = maxWidth >= 720.dp
 
@@ -216,7 +226,7 @@ private fun KoyebDeckApp(
             )
           },
         ) {
-          navItems.forEach { item ->
+          bottomItems.forEach { item ->
             val selected = uiState.currentTab == item.tab
             NavigationRailItem(
               selected = selected,
@@ -240,33 +250,41 @@ private fun KoyebDeckApp(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-          TopAppBar(
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-            title = {
-              Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-              ) {
-                AccountSwitcherChip(
-                  label = uiState.activeAccount?.label ?: "Koyeb",
-                  plan = uiState.activeAccount?.orgPlan.orEmpty(),
-                  onClick = { vm.showAccountSwitcher(true) },
-                  modifier = Modifier.testTag("top_account_switcher"),
-                )
+          Row(
+            modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+          ) {
+            if (uiState.currentTab == RootTab.DEPLOY) {
+              IconButton(onClick = { vm.selectTab(RootTab.SERVICES) }) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.cd_back))
               }
-            },
-            actions = {
-              IconButton(
-                onClick = vm::refreshDashboard,
-                modifier = Modifier.testTag("top_refresh_button"),
-              ) {
-                Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.cd_refresh))
-              }
-            },
-          )
+            }
+            Text(
+              text =
+                when (uiState.currentTab) {
+                  RootTab.SERVICES -> "Services"
+                  RootTab.DEPLOY -> "New service"
+                  RootTab.CONSOLE -> "Console"
+                  RootTab.FILES -> "Files"
+                  RootTab.ACCOUNTS -> "Accounts"
+                },
+              style = MaterialTheme.typography.headlineSmall,
+              modifier = Modifier.weight(1f),
+            )
+            IconButton(onClick = vm::refreshDashboard, modifier = Modifier.testTag("top_refresh_button")) {
+              Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.cd_refresh))
+            }
+            AccountSwitcherChip(
+              label = uiState.activeAccount?.label ?: "Koyeb",
+              plan = "",
+              onClick = { vm.showAccountSwitcher(true) },
+              modifier = Modifier.testTag("top_account_switcher"),
+            )
+          }
         },
         bottomBar = {
-          if (!useRail) FloatingNavBar(current = uiState.currentTab, onSelect = vm::selectTab)
+          if (!useRail) BottomNav(current = uiState.currentTab, onSelect = vm::selectTab)
         },
       ) { innerPadding ->
         AnimatedContent(
@@ -384,41 +402,32 @@ private fun KoyebDeckApp(
 }
 
 @Composable
-private fun FloatingNavBar(current: RootTab, onSelect: (RootTab) -> Unit) {
-  Box(
-    modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
-    contentAlignment = Alignment.Center,
-  ) {
-    Row(
-      modifier =
-        Modifier
-          .clip(CircleShape)
-          .background(MaterialTheme.colorScheme.surface)
-          .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
-          .padding(6.dp),
-      horizontalArrangement = Arrangement.spacedBy(2.dp),
-      verticalAlignment = Alignment.CenterVertically,
-    ) {
-      navItems.forEach { item ->
+private fun BottomNav(current: RootTab, onSelect: (RootTab) -> Unit) {
+  Column {
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    NavigationBar(containerColor = MaterialTheme.colorScheme.background, tonalElevation = 0.dp) {
+      bottomItems.forEach { item ->
         val selected = current == item.tab
-        Row(
-          modifier =
-            Modifier
-              .testTag(item.testTag)
-              .clip(CircleShape)
-              .background(if (selected) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent)
-              .clickable { onSelect(item.tab) }
-              .padding(horizontal = if (selected) 16.dp else 12.dp, vertical = 12.dp),
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          Icon(
-            if (selected) item.selectedIcon else item.unselectedIcon,
-            contentDescription = stringResource(item.labelRes),
-            tint = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-          if (selected) Text(stringResource(item.labelRes), style = MaterialTheme.typography.labelLarge, maxLines = 1)
-        }
+        NavigationBarItem(
+          selected = selected,
+          onClick = { onSelect(item.tab) },
+          icon = {
+            Icon(
+              if (selected) item.selectedIcon else item.unselectedIcon,
+              contentDescription = stringResource(item.labelRes),
+            )
+          },
+          label = { Text(stringResource(item.labelRes), maxLines = 1) },
+          modifier = Modifier.testTag(item.testTag),
+          colors =
+            NavigationBarItemDefaults.colors(
+              indicatorColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+              selectedIconColor = MaterialTheme.colorScheme.onSurface,
+              selectedTextColor = MaterialTheme.colorScheme.onSurface,
+              unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+              unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            ),
+        )
       }
     }
   }

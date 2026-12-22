@@ -8,25 +8,25 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.example.R
 
-val SpaceGroteskFontFamily = FontFamily(Font(R.font.space_grotesk, FontWeight.Normal))
 val InterFontFamily = FontFamily(Font(R.font.inter, FontWeight.Normal))
+val SpaceGroteskFontFamily = InterFontFamily
 val JetBrainsMonoFontFamily = FontFamily(Font(R.font.jetbrains_mono, FontWeight.Normal))
 
 val KoyebTypography =
   Typography(
     displaySmall =
       TextStyle(
-        fontFamily = SpaceGroteskFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 30.sp,
+        fontFamily = InterFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 28.sp,
         lineHeight = 36.sp,
         letterSpacing = (-0.5).sp,
       ),
     headlineMedium =
       TextStyle(
-        fontFamily = SpaceGroteskFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 24.sp,
+        fontFamily = InterFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 22.sp,
         lineHeight = 30.sp,
         letterSpacing = (-0.3).sp,
       ),
@@ -42,7 +42,7 @@ val KoyebTypography =
       TextStyle(
         fontFamily = SpaceGroteskFontFamily,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 18.sp,
+        fontSize = 17.sp,
         lineHeight = 24.sp,
       ),
     titleMedium =
@@ -90,18 +90,18 @@ val KoyebTypography =
       ),
     labelMedium =
       TextStyle(
-        fontFamily = JetBrainsMonoFontFamily,
+        fontFamily = InterFontFamily,
         fontWeight = FontWeight.Medium,
-        fontSize = 11.sp,
-        lineHeight = 14.sp,
-        letterSpacing = 0.2.sp,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        letterSpacing = 0.sp,
       ),
     labelSmall =
       TextStyle(
-        fontFamily = JetBrainsMonoFontFamily,
+        fontFamily = InterFontFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 10.sp,
-        lineHeight = 13.sp,
-        letterSpacing = 0.2.sp,
+        fontSize = 11.sp,
+        lineHeight = 14.sp,
+        letterSpacing = 0.sp,
       ),
   )
