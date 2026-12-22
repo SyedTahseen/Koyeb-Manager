@@ -685,7 +685,7 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
       }
       if (domainId != null && newSubdomain != null) {
         repository.updateSubdomain(token, domainId, newSubdomain)
-          .onSuccess { emit("URL changed to $newSubdomain.koyeb.app") }
+          .onSuccess { host -> emit(if (host.isBlank()) "URL changed" else "URL changed to $host") }
           .onFailure { emit("Change URL failed: ${it.message}") }
       }
       refreshDashboard()

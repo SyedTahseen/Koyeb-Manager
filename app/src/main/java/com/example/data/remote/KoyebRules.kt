@@ -56,10 +56,10 @@ fun hoursAgoIso(hours: Int, now: Long = System.currentTimeMillis()): String =
     .apply { timeZone = TimeZone.getTimeZone("UTC") }
     .format(Date(now - hours * 3_600_000L))
 
-fun normalizeSubdomain(input: String): String =
+fun normalizeSubdomain(input: String, domainSuffix: String): String =
   input.trim()
     .lowercase(Locale.US)
     .removePrefix("https://")
     .removePrefix("http://")
     .substringBefore('/')
-    .removeSuffix(".koyeb.app")
+    .removeSuffix(".$domainSuffix")

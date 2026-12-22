@@ -304,8 +304,10 @@ class KoyebRepository(
   suspend fun renameApp(token: String, appId: String, name: String): Result<Unit> =
     command { api.updateApp(KoyebHttpClient.bearer(token), appId, UpdateAppRequest(name.trim())) }
 
-  suspend fun updateSubdomain(token: String, domainId: String, subdomain: String): Result<Unit> =
-    command { api.updateDomain(KoyebHttpClient.bearer(token), domainId, UpdateDomainRequest(subdomain)) }
+  suspend fun updateSubdomain(token: String, domainId: String, subdomain: String): Result<String> =
+    executeCall {
+      api.updateDomain(KoyebHttpClient.bearer(token), domainId, UpdateDomainRequest(subdomain)).bodyOrThrow().domain?.name.orEmpty()
+    }
 
   suspend fun deleteApp(token: String, appId: String): Result<Unit> =
     command { api.deleteApp(KoyebHttpClient.bearer(token), appId) }

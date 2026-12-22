@@ -31,11 +31,12 @@ fun EditAppDialog(
   onDismiss: () -> Unit,
   onSave: (newName: String?, domainId: String?, newSubdomain: String?) -> Unit,
 ) {
-  val currentSubdomain = domain?.second?.removeSuffix(".koyeb.app").orEmpty()
+  val currentSubdomain = domain?.second?.substringBefore('.').orEmpty()
+  val domainSuffix = domain?.second?.substringAfter('.').orEmpty()
   var name by remember(app.id) { mutableStateOf(app.name) }
   var subdomain by remember(app.id) { mutableStateOf(currentSubdomain) }
   val newName = name.trim()
-  val newSubdomain = normalizeSubdomain(subdomain)
+  val newSubdomain = normalizeSubdomain(subdomain, domainSuffix)
   val nameChanged = newName.isNotEmpty() && newName != app.name
   val urlChanged = domain != null && newSubdomain.isNotEmpty() && newSubdomain != currentSubdomain
 
@@ -57,7 +58,7 @@ fun EditAppDialog(
             value = subdomain,
             onValueChange = { subdomain = it },
             label = { Text("Public URL") },
-            suffix = { Text(".koyeb.app") },
+            suffix = { Text(".$domainSuffix") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
           )

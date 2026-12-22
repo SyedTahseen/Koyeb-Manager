@@ -75,7 +75,7 @@ fun PortCards(ports: List<PortConfig>, free: Boolean, onChange: (List<PortConfig
           Hint("Expose the HTTP port to the Internet on a specific path")
           if (p.public) {
             Input("Path", p.path) { set(p.copy(path = it)) }
-            Hint("Will be publicly accessible at: https://[subdomain].koyeb.app${p.path}")
+            Hint("Will be publicly accessible at: https://[your-app-domain]${p.path}")
           }
         }
         CheckRow("Proxy TCP access", p.proxy, !free) { set(p.copy(proxy = it)) }

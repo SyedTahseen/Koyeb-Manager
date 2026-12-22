@@ -151,8 +151,8 @@ class KoyebCoreTest {
 
   @Test
   fun subdomainInputAcceptsHostNamesAndPastedUrls() {
-    assertEquals("my-api", normalizeSubdomain("  My-API "))
-    assertEquals("my-api", normalizeSubdomain("my-api.koyeb.app"))
-    assertEquals("my-api", normalizeSubdomain("https://my-api.koyeb.app/health"))
+    assertEquals("my-api", normalizeSubdomain("  My-API ", "cloud.mistral.run"))
+    assertEquals("my-api", normalizeSubdomain("my-api.cloud.mistral.run", "cloud.mistral.run"))
+    assertEquals("my-api", normalizeSubdomain("https://my-api.koyeb.app/health", "koyeb.app"))
   }
 }
