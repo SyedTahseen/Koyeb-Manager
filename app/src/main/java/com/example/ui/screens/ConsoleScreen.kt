@@ -131,7 +131,7 @@ fun ConsoleScreen(
     }
 
   Column(
-    modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(horizontal = 12.dp, vertical = 6.dp),
+    modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(horizontal = 16.dp, vertical = 6.dp),
     verticalArrangement = Arrangement.spacedBy(8.dp),
   ) {
     // Target Instance Picker & Connect Toolbar
@@ -212,7 +212,7 @@ fun ConsoleScreen(
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-      val quickCmds = listOf("ls -la", "pwd", "ps aux", "df -h", "uname -a", "env")
+      val quickCmds = listOf("ls -la", "ps aux", "df -h", "env")
       quickCmds.forEach { cmd ->
         AssistChip(
           onClick = { onSendCommand(cmd) },
@@ -240,15 +240,8 @@ fun ConsoleScreen(
           containerColor = if (isConnected) TerminalBg else MaterialTheme.colorScheme.surfaceContainerHigh,
           contentColor = dotColor,
         )
-        Text("${fontSizeSp}sp", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
       }
       Row {
-        IconButton(onClick = { onFontSizeChange((fontSizeSp - 1).coerceAtLeast(10)) }) {
-          Icon(Icons.Rounded.TextDecrease, contentDescription = "Decrease font size", modifier = Modifier.size(18.dp))
-        }
-        IconButton(onClick = { onFontSizeChange((fontSizeSp + 1).coerceAtMost(18)) }) {
-          Icon(Icons.Rounded.TextIncrease, contentDescription = "Increase font size", modifier = Modifier.size(18.dp))
-        }
         IconButton(onClick = {
           val all = state.lines.joinToString("") { it.text }
           copyToClipboard(context, "terminal output", all)

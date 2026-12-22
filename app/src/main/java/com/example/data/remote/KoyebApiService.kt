@@ -118,6 +118,14 @@ interface KoyebApiService {
     @Path("id") id: String,
   ): Response<Unit>
 
+  // --- Metrics ---
+  @GET("v1/streams/metrics")
+  suspend fun getMetrics(
+    @Header("Authorization") auth: String,
+    @Query("service_id") serviceId: String,
+    @Query("name") name: String,
+  ): Response<MetricsResponse>
+
   // --- Instances ---
   @GET("v1/instances")
   suspend fun listInstances(

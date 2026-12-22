@@ -1,5 +1,17 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -161,7 +173,7 @@ fun ConsoleCard(
       shape = shape,
       color = MaterialTheme.colorScheme.surface,
       border = border,
-      tonalElevation = 1.dp,
+      tonalElevation = 0.dp,
     ) {
       content()
     }
@@ -171,7 +183,7 @@ fun ConsoleCard(
       shape = shape,
       color = MaterialTheme.colorScheme.surface,
       border = border,
-      tonalElevation = 1.dp,
+      tonalElevation = 0.dp,
     ) {
       content()
     }
@@ -296,3 +308,35 @@ fun formatRelativeTime(isoTimestamp: String): String {
 }
 
 fun formatShortId(id: String): String = if (id.length > 8) id.take(8) else id
+
+@Composable
+fun UsageStat(label: String, value: String, sub: String, dot: Color, modifier: Modifier = Modifier) {
+  Column(modifier = modifier) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      Box(Modifier.size(8.dp).background(dot, CircleShape))
+      Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    Text(value, fontSize = 30.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+    if (sub.isNotBlank()) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+  }
+}
+
+@Composable
+fun ResourceRing(fraction: Float?, label: String, modifier: Modifier = Modifier) {
+  val track = MaterialTheme.colorScheme.surfaceContainerHigh
+  val a = MaterialTheme.colorScheme.primary
+  val b = MaterialTheme.colorScheme.secondary
+  Box(modifier = modifier.size(190.dp), contentAlignment = Alignment.Center) {
+    Canvas(Modifier.fillMaxSize().padding(12.dp)) {
+      val stroke = Stroke(width = 18.dp.toPx(), cap = StrokeCap.Round)
+      drawArc(track, 0f, 360f, false, style = stroke)
+      if (fraction != null) {
+        drawArc(Brush.linearGradient(listOf(a, b), Offset(size.width, 0f), Offset(0f, size.height)), -90f, 360f * fraction.coerceIn(0f, 1f), false, style = stroke)
+      }
+    }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+      Text(if (fraction != null) "${(fraction * 100).toInt()}%" else "—", fontSize = 36.sp, fontWeight = FontWeight.Bold)
+      Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+  }
+}

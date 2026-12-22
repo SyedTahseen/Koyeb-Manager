@@ -158,7 +158,7 @@ private fun AccountsListPane(
     items(state.accounts, key = { it.id }) { acc ->
       val isActive = acc.id == state.activeAccount?.id
       ConsoleCard(onClick = { if (!isActive) onSwitch(acc.id) }) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
           Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Box(
               modifier =
@@ -268,7 +268,7 @@ private fun AppsPane(state: MainUiState, onCreate: (String) -> Unit, onDelete: (
     }
     items(state.apps, key = { it.id }) { app ->
       ConsoleCard {
-        Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(modifier = Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
           Icon(Icons.Rounded.Dns, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
           Spacer(Modifier.width(12.dp))
           Column(modifier = Modifier.weight(1f)) {
@@ -323,7 +323,7 @@ private fun SecretsPane(
     }
     items(state.secrets, key = { it.id }) { secret ->
       ConsoleCard {
-        Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(modifier = Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
           Icon(Icons.Rounded.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
           Spacer(Modifier.width(12.dp))
           Column(modifier = Modifier.weight(1f)) {
@@ -410,7 +410,7 @@ private fun DomainsPane(
     }
     items(state.domains, key = { it.id }) { domain ->
       ConsoleCard {
-        Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(modifier = Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
           Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(domain.name, fontFamily = JetBrainsMonoFontFamily, style = MaterialTheme.typography.titleSmall)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -472,7 +472,7 @@ private fun PrefsPane(
   LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
     item {
       ConsoleCard {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
           Text("Appearance", style = MaterialTheme.typography.titleMedium)
           val modes = listOf(ThemeMode.DARK to "Dark", ThemeMode.LIGHT to "Light", ThemeMode.SYSTEM to "System")
           SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
@@ -489,7 +489,7 @@ private fun PrefsPane(
     }
     item {
       ConsoleCard {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
           Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("Terminal Font Size", style = MaterialTheme.typography.titleMedium)
             MonoBadge("${prefs.terminalFontSizeSp} sp")

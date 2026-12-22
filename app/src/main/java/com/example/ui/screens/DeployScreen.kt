@@ -186,7 +186,7 @@ fun DeployScreen(
 
   LazyColumn(
     modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
-    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 104.dp),
+    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
     verticalArrangement = Arrangement.spacedBy(14.dp),
   ) {
     item {
@@ -199,7 +199,7 @@ fun DeployScreen(
     // Target App & Service Identity
     item {
       ConsoleCard {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
           Text("1. App & Service", style = MaterialTheme.typography.titleMedium)
 
           if (state.apps.isNotEmpty()) {
@@ -266,7 +266,7 @@ fun DeployScreen(
     // Source Configuration
     item {
       ConsoleCard {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
           Text("2. Deployment Source", style = MaterialTheme.typography.titleMedium)
 
           val modes = listOf("DOCKER" to "Docker", "GIT" to "Git Repo", "ARCHIVE" to "Archive")
@@ -407,7 +407,7 @@ fun DeployScreen(
     // Regions, Instance Sizing & Networking
     item {
       ConsoleCard {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
           Text("3. Regions & Compute", style = MaterialTheme.typography.titleMedium)
 
           Text("Regions", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -466,7 +466,7 @@ fun DeployScreen(
     // Environment Variables
     item {
       ConsoleCard {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
           Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,

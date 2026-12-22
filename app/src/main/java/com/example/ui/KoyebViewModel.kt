@@ -67,6 +67,7 @@ data class ServiceDetailState(
   val instances: List<InstanceDto> = emptyList(),
   val isLoading: Boolean = false,
   val actionInFlight: String? = null,
+  val usage: com.example.data.repository.ServiceUsage? = null,
 )
 
 data class LogsUiState(
@@ -452,6 +453,8 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
       }
       val deps = repository.fetchServiceDeployments(token, serviceId).getOrDefault(emptyList())
       val insts = repository.fetchServiceInstances(token, serviceId).getOrDefault(emptyList())
+      val instanceType = _uiState.value.serviceDetail?.service?.instanceType.orEmpty()
+      val usage = repository.fetchServiceUsage(token, serviceId, instanceType).getOrNull()
       _uiState.update { state ->
         val current = state.serviceDetail ?: return@update state
         if (current.service.service.id != serviceId) return@update state
@@ -462,7 +465,7 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
             ?: current.service.activeDeployment,
         )
         state.copy(
-          serviceDetail = current.copy(service = updatedSvc, deployments = deps, instances = insts, isLoading = false)
+          serviceDetail = current.copy(service = updatedSvc, deployments = deps, instances = insts, isLoading = false, usage = usage ?: current.usage)
         )
       }
     }

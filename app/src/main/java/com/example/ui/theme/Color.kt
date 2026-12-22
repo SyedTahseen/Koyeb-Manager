@@ -3,14 +3,14 @@ package com.example.ui.theme
 import androidx.compose.ui.graphics.Color
 
 // Dark Obsidian Cloud Console Palette
-val ObsidianBg = Color(0xFF0B0E14)
-val ObsidianSurface = Color(0xFF111620)
-val ObsidianSurfaceVariant = Color(0xFF171E2C)
-val ObsidianSurfaceHigh = Color(0xFF1F283A)
-val ObsidianOutline = Color(0xFF283449)
-val ObsidianOutlineSubtle = Color(0xFF1D2636)
+val ObsidianBg = Color(0xFF27262C)
+val ObsidianSurface = Color(0xFF0B0B0D)
+val ObsidianSurfaceVariant = Color(0xFF151518)
+val ObsidianSurfaceHigh = Color(0xFF1F1F24)
+val ObsidianOutline = Color(0xFF302F36)
+val ObsidianOutlineSubtle = Color(0xFF242329)
 
-val MintEmerald = Color(0xFF12E59B)
+val MintEmerald = Color(0xFF3DD6A0)
 val MintEmeraldDim = Color(0xFF0A3A2B)
 val OnMintEmerald = Color(0xFF042318)
 
@@ -60,3 +60,7 @@ val TerminalAmber = Color(0xFFFBBF24)
 val TerminalRed = Color(0xFFFB7185)
 val TerminalText = Color(0xFFE2E8F0)
 val TerminalMuted = Color(0xFF64748B)
+
+val VioletPrimary = Color(0xFF9B8CF0)
+val OnVioletPrimary = Color(0xFF1A1236)
+val VioletPrimaryDim = Color(0xFF2A2450)

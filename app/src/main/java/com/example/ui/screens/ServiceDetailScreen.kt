@@ -1,5 +1,18 @@
 package com.example.ui.screens
 
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.padding
+import com.example.ui.components.UsageStat
+import com.example.ui.components.ResourceRing
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -130,6 +143,7 @@ fun ServiceDetailScreen(
   var showDeleteConfirm by remember { mutableStateOf(false) }
   var showScaleDialog by remember { mutableStateOf(false) }
   var showEnvEditor by remember { mutableStateOf(false) }
+  var showActionsMenu by remember { mutableStateOf(false) }
 
   val isPaused = svc.service.status.uppercase().contains("PAUS")
   val tabs = listOf("Overview", "Deploys", "Instances", "Logs")
@@ -194,64 +208,47 @@ fun ServiceDetailScreen(
           verticalAlignment = Alignment.CenterVertically,
         ) {
           StatusPill(svc.service.status)
-          Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            MonoBadge(svc.service.type.ifBlank { "WEB" })
-            MonoBadge(svc.instanceType)
-            MonoBadge(formatShortId(svc.service.id))
-          }
+          MonoBadge(svc.service.type.ifBlank { "WEB" })
         }
 
         Row(
-          modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+          modifier = Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.spacedBy(8.dp),
+          verticalAlignment = Alignment.CenterVertically,
         ) {
           Button(
             onClick = { onRedeploy(true) },
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-            modifier = Modifier.height(48.dp).testTag("detail_redeploy_button"),
+            modifier = Modifier.weight(1f).height(52.dp).testTag("detail_redeploy_button"),
           ) {
-            Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
+            Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
             Text("Redeploy")
           }
           OutlinedButton(
             onClick = { if (isPaused) onResume() else onPause() },
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-            modifier = Modifier.height(48.dp).testTag("detail_pause_resume_button"),
+            modifier = Modifier.weight(1f).height(52.dp).testTag("detail_pause_resume_button"),
           ) {
-            Icon(if (isPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause, contentDescription = null, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
+            Icon(if (isPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
             Text(if (isPaused) "Resume" else "Pause")
           }
-          OutlinedButton(
-            onClick = { showScaleDialog = true },
-            enabled = svc.activeDeployment?.definition != null,
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-            modifier = Modifier.height(48.dp),
-          ) {
-            Icon(Icons.Rounded.Tune, contentDescription = null, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
-            Text("Scale")
-          }
-          OutlinedButton(
-            onClick = { showEnvEditor = true },
-            enabled = svc.activeDeployment?.definition != null,
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-            modifier = Modifier.height(48.dp),
-          ) {
-            Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
-            Text("Env")
-          }
-          OutlinedButton(
-            onClick = { showDeleteConfirm = true },
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-            modifier = Modifier.height(48.dp),
-          ) {
-            Icon(Icons.Rounded.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
-            Text("Delete")
+          Box {
+            IconButton(onClick = { showActionsMenu = true }) {
+              Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.cd_more_options))
+            }
+            DropdownMenu(expanded = showActionsMenu, onDismissRequest = { showActionsMenu = false }) {
+              DropdownMenuItem(
+                text = { Text("Scale") },
+                leadingIcon = { Icon(Icons.Rounded.Tune, contentDescription = null) },
+                enabled = svc.activeDeployment?.definition != null,
+                onClick = { showActionsMenu = false; showScaleDialog = true },
+              )
+              DropdownMenuItem(
+                text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
+                leadingIcon = { Icon(Icons.Rounded.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+                onClick = { showActionsMenu = false; showDeleteConfirm = true },
+              )
+            }
           }
         }
       }
@@ -354,8 +351,31 @@ private fun OverviewSubTab(detail: ServiceDetailState, onOpenEnvEditor: () -> Un
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     item {
+      val usage = detail.usage
       ConsoleCard {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(
+          modifier = Modifier.padding(22.dp).fillMaxWidth(),
+          verticalArrangement = Arrangement.spacedBy(16.dp),
+          horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+          Row(Modifier.fillMaxWidth()) {
+            UsageStat("CPU", usage?.let { "%.0f%%".format(it.cpuPercent) } ?: "—", "", MaterialTheme.colorScheme.primary, Modifier.weight(1f))
+            UsageStat(
+              "Memory",
+              usage?.let { "%.0f MB".format(it.memoryMb) } ?: "—",
+              usage?.memoryLimitMb?.let { "of %.0f MB".format(it) }.orEmpty(),
+              MaterialTheme.colorScheme.secondary,
+              Modifier.weight(1f),
+            )
+          }
+          ResourceRing(usage?.memoryLimitMb?.takeIf { it > 0 }?.let { (usage.memoryMb / it).toFloat() }, "MEMORY")
+        }
+      }
+    }
+
+    item {
+      ConsoleCard {
+        Column(modifier = Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
           Text("Runtime Configuration", style = MaterialTheme.typography.titleMedium)
           KeyValueRow("Service ID", svc.service.id, copyable = true)
           KeyValueRow("App ID", svc.service.appId, copyable = true)
@@ -379,7 +399,7 @@ private fun OverviewSubTab(detail: ServiceDetailState, onOpenEnvEditor: () -> Un
 
     item {
       ConsoleCard {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
           Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -493,7 +513,7 @@ private fun DeploymentsSubTab(
         val st = dep.status.uppercase()
         val cancellable = st.contains("PENDING") || st.contains("PROVISION") || st.contains("BUILD") || st.contains("STARTING")
         ConsoleCard {
-          Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
               modifier = Modifier.fillMaxWidth(),
               horizontalArrangement = Arrangement.SpaceBetween,
@@ -570,7 +590,7 @@ private fun InstancesSubTab(
     } else {
       items(detail.instances, key = { it.id }) { inst ->
         ConsoleCard {
-          Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+          Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
               modifier = Modifier.fillMaxWidth(),
               horizontalArrangement = Arrangement.SpaceBetween,

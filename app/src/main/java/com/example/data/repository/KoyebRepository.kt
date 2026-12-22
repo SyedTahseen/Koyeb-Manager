@@ -31,6 +31,12 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import retrofit2.Response
 
+data class ServiceUsage(
+  val cpuPercent: Double,
+  val memoryMb: Double,
+  val memoryLimitMb: Double?,
+)
+
 data class EnrichedService(
   val service: ServiceDto,
   val appName: String,
@@ -254,6 +260,23 @@ class KoyebRepository(
       if (!resp.isSuccessful) throw IllegalStateException(parseError(resp))
       resp.body()?.instances.orEmpty()
     } }
+
+  suspend fun fetchServiceUsage(token: String, serviceId: String, instanceType: String): Result<ServiceUsage> =
+    executeCall {
+      val auth = KoyebHttpClient.bearer(token)
+      val cpu = api.getMetrics(auth, serviceId, "CPU_TOTAL_PERCENT").body()?.metrics.orEmpty()
+        .sumOf { it.samples.lastOrNull()?.value ?: 0.0 }
+      val mem = api.getMetrics(auth, serviceId, "MEM_RSS").body()?.metrics.orEmpty()
+        .sumOf { it.samples.lastOrNull()?.value ?: 0.0 } / 1048576.0
+      val limit =
+        runCatching {
+          api.listInstanceTypes(auth).body()?.instanceTypes.orEmpty()
+            .firstOrNull { it.id == instanceType || it.type == instanceType }?.memory
+        }.getOrNull()?.let { m ->
+          m.takeWhile { it.isDigit() || it == '.' }.toDoubleOrNull()?.let { n -> if (m.contains("G", true)) n * 1024 else n }
+        }
+      ServiceUsage(cpu, mem, limit)
+    }
 
   suspend fun redeployService(token: String, serviceId: String, useCache: Boolean = true): Result<DeploymentDto?> =
     executeCall {

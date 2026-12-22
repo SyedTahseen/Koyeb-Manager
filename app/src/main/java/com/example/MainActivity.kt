@@ -1,5 +1,11 @@
 package com.example
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -241,17 +247,6 @@ private fun KoyebDeckApp(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
               ) {
-                if (!useRail) {
-                  Image(
-                    painter = painterResource(R.drawable.ic_koyebdeck_mark),
-                    contentDescription = stringResource(R.string.cd_brand_logo),
-                    modifier =
-                      Modifier
-                        .size(28.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), RoundedCornerShape(8.dp)),
-                  )
-                }
                 AccountSwitcherChip(
                   label = uiState.activeAccount?.label ?: "Koyeb",
                   plan = uiState.activeAccount?.orgPlan.orEmpty(),
@@ -267,53 +262,11 @@ private fun KoyebDeckApp(
               ) {
                 Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.cd_refresh))
               }
-              IconButton(
-                onClick = vm::toggleLightDark,
-                modifier = Modifier.testTag("top_theme_toggle"),
-              ) {
-                Icon(
-                  if (darkTheme) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
-                  contentDescription = stringResource(R.string.cd_toggle_theme),
-                )
-              }
             },
           )
         },
-        floatingActionButton = {
-          if (uiState.currentTab == RootTab.SERVICES) {
-            ExtendedFloatingActionButton(
-              onClick = { vm.selectTab(RootTab.DEPLOY) },
-              containerColor = MaterialTheme.colorScheme.primary,
-              contentColor = MaterialTheme.colorScheme.onPrimary,
-              icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
-              text = { Text(stringResource(R.string.action_deploy)) },
-              modifier = Modifier.testTag("services_deploy_fab"),
-            )
-          }
-        },
         bottomBar = {
-          if (!useRail) {
-            NavigationBar(
-              containerColor = MaterialTheme.colorScheme.surface,
-              tonalElevation = 2.dp,
-            ) {
-              navItems.forEach { item ->
-                val selected = uiState.currentTab == item.tab
-                NavigationBarItem(
-                  selected = selected,
-                  onClick = { vm.selectTab(item.tab) },
-                  icon = {
-                    Icon(
-                      if (selected) item.selectedIcon else item.unselectedIcon,
-                      contentDescription = stringResource(item.labelRes),
-                    )
-                  },
-                  label = { Text(stringResource(item.labelRes), maxLines = 1) },
-                  modifier = Modifier.testTag(item.testTag),
-                )
-              }
-            }
-          }
+          if (!useRail) FloatingNavBar(current = uiState.currentTab, onSelect = vm::selectTab)
         },
       ) { innerPadding ->
         AnimatedContent(
@@ -427,5 +380,46 @@ private fun KoyebDeckApp(
       onDismiss = { vm.showAddAccountDialog(false) },
       onConfirm = { label, token -> vm.addAccount(label, token) },
     )
+  }
+}
+
+@Composable
+private fun FloatingNavBar(current: RootTab, onSelect: (RootTab) -> Unit) {
+  Box(
+    modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
+    contentAlignment = Alignment.Center,
+  ) {
+    Row(
+      modifier =
+        Modifier
+          .clip(CircleShape)
+          .background(MaterialTheme.colorScheme.surface)
+          .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
+          .padding(6.dp),
+      horizontalArrangement = Arrangement.spacedBy(2.dp),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      navItems.forEach { item ->
+        val selected = current == item.tab
+        Row(
+          modifier =
+            Modifier
+              .testTag(item.testTag)
+              .clip(CircleShape)
+              .background(if (selected) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent)
+              .clickable { onSelect(item.tab) }
+              .padding(horizontal = if (selected) 16.dp else 12.dp, vertical = 12.dp),
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Icon(
+            if (selected) item.selectedIcon else item.unselectedIcon,
+            contentDescription = stringResource(item.labelRes),
+            tint = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+          if (selected) Text(stringResource(item.labelRes), style = MaterialTheme.typography.labelLarge, maxLines = 1)
+        }
+      }
+    }
   }
 }

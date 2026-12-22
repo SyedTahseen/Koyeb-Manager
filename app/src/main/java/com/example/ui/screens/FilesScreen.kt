@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.material.icons.rounded.MoreVert
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.BackHandler
@@ -185,7 +186,7 @@ fun FilesScreen(
     }
 
   Column(
-    modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(horizontal = 12.dp, vertical = 6.dp),
+    modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(horizontal = 16.dp, vertical = 6.dp),
     verticalArrangement = Arrangement.spacedBy(8.dp),
   ) {
     // Target Instance Picker + Refresh
@@ -228,100 +229,78 @@ fun FilesScreen(
         Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.cd_refresh))
       }
       Box {
-        IconButton(onClick = { sortMenuOpen = true }) {
-          Icon(Icons.Rounded.Sort, contentDescription = "Sort files")
+        IconButton(onClick = { sortMenuOpen = true }, enabled = state.selectedInstanceId != null) {
+          Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.cd_more_options))
         }
         DropdownMenu(expanded = sortMenuOpen, onDismissRequest = { sortMenuOpen = false }) {
+          DropdownMenuItem(
+            text = { Text("New file") },
+            leadingIcon = { Icon(Icons.Rounded.NoteAdd, contentDescription = null) },
+            onClick = { sortMenuOpen = false; showCreateFileDialog = true },
+          )
+          DropdownMenuItem(
+            text = { Text("New folder") },
+            leadingIcon = { Icon(Icons.Rounded.CreateNewFolder, contentDescription = null) },
+            onClick = { sortMenuOpen = false; showCreateFolderDialog = true },
+          )
+          DropdownMenuItem(
+            text = { Text("Upload file") },
+            leadingIcon = { Icon(Icons.Rounded.UploadFile, contentDescription = null) },
+            enabled = !state.isBusy,
+            onClick = { sortMenuOpen = false; uploadLauncher.launch(arrayOf("*/*")) },
+          )
           FileSortMode.entries.forEach { mode ->
             DropdownMenuItem(
-              text = { Text("Sort by ${mode.name.lowercase().replaceFirstChar(Char::uppercase)}") },
-              onClick = {
-                sortMenuOpen = false
-                onSortChange(mode)
-              },
+              text = { Text((if (state.sortMode == mode) "✓ " else "") + "Sort by ${mode.name.lowercase()}") },
+              onClick = { sortMenuOpen = false; onSortChange(mode) },
             )
           }
-        }
-      }
-      IconButton(onClick = { onToggleHidden(!showHidden) }) {
-        Icon(
-          if (showHidden) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
-          contentDescription = "Toggle hidden files",
-        )
-      }
-    }
-
-    // Breadcrumb Path Bar + Action Row
-    Surface(
-      onClick = { if (state.selectedInstanceId != null) showGotoPathDialog = true },
-      shape = MaterialTheme.shapes.small,
-      color = MaterialTheme.colorScheme.surfaceContainer,
-      border = BorderStroke(1.dp, KoyebThemeExtras.status.border),
-      modifier = Modifier.fillMaxWidth(),
-    ) {
-      Row(
-        modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        val parts = state.currentPath.split("/").filter { it.isNotEmpty() }
-        Text(
-          text = "/",
-          fontFamily = JetBrainsMonoFontFamily,
-          color = MaterialTheme.colorScheme.primary,
-          fontSize = 13.sp,
-        )
-        parts.forEachIndexed { idx, segment ->
-          Icon(Icons.Rounded.ChevronRight, contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-          Text(
-            text = segment,
-            fontFamily = JetBrainsMonoFontFamily,
-            fontSize = 12.sp,
-            color = if (idx == parts.lastIndex) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+          DropdownMenuItem(
+            text = { Text((if (showHidden) "✓ " else "") + "Show hidden files") },
+            onClick = { sortMenuOpen = false; onToggleHidden(!showHidden) },
           )
         }
       }
     }
 
-    Row(
-      modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-      horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-      OutlinedButton(
+    // Breadcrumb Path Bar + Action Row
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+      IconButton(
         onClick = { onNavigate(RemoteFileManager.parentPath(state.currentPath)) },
         enabled = state.selectedInstanceId != null && state.currentPath != "/",
-        modifier = Modifier.height(48.dp),
       ) {
-        Icon(Icons.Rounded.ArrowUpward, contentDescription = stringResource(R.string.cd_parent_folder), modifier = Modifier.size(16.dp))
-        Spacer(Modifier.width(4.dp))
-        Text("Up")
+        Icon(Icons.Rounded.ArrowUpward, contentDescription = stringResource(R.string.cd_parent_folder))
       }
-      OutlinedButton(
-        onClick = { showCreateFileDialog = true },
-        enabled = state.selectedInstanceId != null,
-        modifier = Modifier.height(48.dp).testTag("files_new_file_button"),
+      Surface(
+        onClick = { if (state.selectedInstanceId != null) showGotoPathDialog = true },
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, KoyebThemeExtras.status.border),
+        modifier = Modifier.weight(1f),
       ) {
-        Icon(Icons.Rounded.NoteAdd, contentDescription = stringResource(R.string.cd_new_file), modifier = Modifier.size(16.dp))
-        Spacer(Modifier.width(4.dp))
-        Text("New File")
+        Row(
+          modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 10.dp),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          val parts = state.currentPath.split("/").filter { it.isNotEmpty() }
+          Text(
+            text = "/",
+            fontFamily = JetBrainsMonoFontFamily,
+            color = MaterialTheme.colorScheme.primary,
+            fontSize = 13.sp,
+          )
+          parts.forEachIndexed { idx, segment ->
+            Icon(Icons.Rounded.ChevronRight, contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+              text = segment,
+              fontFamily = JetBrainsMonoFontFamily,
+              fontSize = 12.sp,
+              color = if (idx == parts.lastIndex) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
+        }
       }
-      OutlinedButton(
-        onClick = { showCreateFolderDialog = true },
-        enabled = state.selectedInstanceId != null,
-        modifier = Modifier.height(48.dp).testTag("files_new_folder_button"),
-      ) {
-        Icon(Icons.Rounded.CreateNewFolder, contentDescription = stringResource(R.string.cd_new_folder), modifier = Modifier.size(16.dp))
-        Spacer(Modifier.width(4.dp))
-        Text("Folder")
-      }
-      Button(
-        onClick = { uploadLauncher.launch(arrayOf("*/*")) },
-        enabled = state.selectedInstanceId != null && !state.isBusy,
-        modifier = Modifier.height(48.dp).testTag("files_upload_button"),
-      ) {
-        Icon(Icons.Rounded.UploadFile, contentDescription = null, modifier = Modifier.size(16.dp))
-        Spacer(Modifier.width(4.dp))
-        Text("Upload")
-      }
+
     }
 
     if (state.isLoading || state.isBusy) {
@@ -370,7 +349,7 @@ fun FilesScreen(
       }
     } else {
       LazyColumn(
-        contentPadding = PaddingValues(bottom = 28.dp),
+        contentPadding = PaddingValues(bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
       ) {
         items(displayEntries, key = { it.fullPath }) { entry ->

@@ -136,7 +136,7 @@ fun ServicesScreen(
 
   LazyColumn(
     modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
-    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 104.dp),
+    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     if (state.isRefreshing) {
@@ -158,7 +158,6 @@ fun ServicesScreen(
         MetricTile("Healthy", healthyCount.toString(), statusColors.healthy, Modifier.weight(1f))
         MetricTile("Deploying", deployingCount.toString(), statusColors.warning, Modifier.weight(1f))
         MetricTile("Paused/Err", attentionCount.toString(), statusColors.error, Modifier.weight(1f))
-        MetricTile("Regions", activeRegionsCount.toString(), statusColors.info, Modifier.weight(1f))
       }
     }
 
@@ -217,8 +216,6 @@ fun ServicesScreen(
           "DEPLOYING" to "Deploying",
           "PAUSED" to "Paused",
           "ERROR" to "Error",
-          "WEB" to "Web",
-          "WORKER" to "Worker",
         )
       LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(filters, key = { it.first }) { (key, label) ->
@@ -384,7 +381,7 @@ private fun ServiceCard(
     onClick = onClick,
     modifier = Modifier.testTag("service_card_${item.service.name}"),
   ) {
-    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
       Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.Top,
@@ -448,24 +445,6 @@ private fun ServiceCard(
                 onClick = {
                   menuExpanded = false
                   onPause()
-                },
-              )
-            }
-            if (hasInstance) {
-              DropdownMenuItem(
-                text = { Text("Open Console") },
-                leadingIcon = { Icon(Icons.Rounded.Terminal, contentDescription = null) },
-                onClick = {
-                  menuExpanded = false
-                  onConsole()
-                },
-              )
-              DropdownMenuItem(
-                text = { Text("Manage Files") },
-                leadingIcon = { Icon(Icons.Rounded.FolderOpen, contentDescription = null) },
-                onClick = {
-                  menuExpanded = false
-                  onFiles()
                 },
               )
             }

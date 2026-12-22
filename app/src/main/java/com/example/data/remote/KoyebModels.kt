@@ -477,3 +477,20 @@ data class ApiErrorDetail(
   val message: String = "",
   val code: Int = 0,
 )
+
+// --- Metrics ---
+
+@JsonClass(generateAdapter = true)
+data class MetricsResponse(
+  val metrics: List<MetricSeriesDto> = emptyList(),
+)
+
+@JsonClass(generateAdapter = true)
+data class MetricSeriesDto(
+  val samples: List<MetricSampleDto> = emptyList(),
+)
+
+@JsonClass(generateAdapter = true)
+data class MetricSampleDto(
+  val value: Double = 0.0,
+)
