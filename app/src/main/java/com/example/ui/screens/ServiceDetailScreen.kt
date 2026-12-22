@@ -385,13 +385,13 @@ private fun OverviewSubTab(detail: ServiceDetailState, onOpenEnvEditor: () -> Un
           Text("Usage", style = MaterialTheme.typography.titleMedium)
           UsageRow(
             "CPU",
-            usage?.let { "%.0f%%".format(it.cpuPercent) } ?: "—",
-            usage?.let { (it.cpuPercent / 100.0).toFloat() },
+            usage?.cpuPercent?.let { "%.0f%%".format(it) } ?: "—",
+            usage?.cpuPercent?.let { (it / 100.0).toFloat() },
           )
           UsageRow(
             "Memory",
-            usage?.let { u -> "%.0f MB".format(u.memoryMb) + (u.memoryLimitMb?.let { " / %.0f MB".format(it) } ?: "") } ?: "—",
-            usage?.let { u -> u.memoryLimitMb?.takeIf { it > 0 }?.let { (u.memoryMb / it).toFloat() } },
+            usage?.memoryMb?.let { mb -> "%.0f MB".format(mb) + (usage.memoryLimitMb?.let { " / %.0f MB".format(it) } ?: "") } ?: "—",
+            usage?.memoryMb?.let { mb -> usage.memoryLimitMb?.takeIf { it > 0 }?.let { (mb / it).toFloat() } },
           )
         }
       }

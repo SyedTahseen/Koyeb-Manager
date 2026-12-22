@@ -472,17 +472,17 @@ data class LogLabelsDto(
 
 @JsonClass(generateAdapter = true)
 data class MetricsResponse(
-  val metrics: List<MetricSeriesDto> = emptyList(),
+  val metrics: List<MetricSeriesDto>? = null,
 )
 
 @JsonClass(generateAdapter = true)
 data class MetricSeriesDto(
-  val samples: List<MetricSampleDto> = emptyList(),
+  val samples: List<MetricSampleDto>? = null,
 )
 
 @JsonClass(generateAdapter = true)
 data class MetricSampleDto(
-  val value: Double = 0.0,
+  val value: Double? = null,
 )
 
 @JsonClass(generateAdapter = true)

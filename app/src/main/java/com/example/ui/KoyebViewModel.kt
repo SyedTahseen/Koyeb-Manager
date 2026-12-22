@@ -478,7 +478,10 @@ class KoyebViewModel(application: Application) : AndroidViewModel(application) {
       val instsResult = repository.fetchServiceInstances(token, serviceId)
       (depsResult.exceptionOrNull() ?: instsResult.exceptionOrNull())?.let { emit("Refresh failed: ${it.message}") }
       val instanceType = _uiState.value.serviceDetail?.service?.instanceType.orEmpty()
-      val usage = repository.fetchServiceUsage(token, serviceId, instanceType).getOrNull()
+      val usage = repository.fetchServiceUsage(token, serviceId, instanceType)
+        .onFailure { emit("Usage failed: ${it.message}") }
+        .getOrNull()
+      usage?.error?.let { emit("Usage failed: $it") }
       _uiState.update { state ->
         val current = state.serviceDetail ?: return@update state
         if (current.service.service.id != serviceId) return@update state

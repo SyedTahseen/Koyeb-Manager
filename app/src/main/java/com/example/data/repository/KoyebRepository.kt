@@ -42,9 +42,10 @@ import org.json.JSONObject
 import retrofit2.Response
 
 data class ServiceUsage(
-  val cpuPercent: Double,
-  val memoryMb: Double,
+  val cpuPercent: Double?,
+  val memoryMb: Double?,
   val memoryLimitMb: Double?,
+  val error: String? = null,
 )
 
 data class EnrichedService(
@@ -250,9 +251,19 @@ class KoyebRepository(
   suspend fun fetchServiceUsage(token: String, serviceId: String, instanceType: String): Result<ServiceUsage> =
     executeCall {
       val auth = KoyebHttpClient.bearer(token)
-      suspend fun latest(metric: String): Double =
-        api.getMetrics(auth, serviceId, metric).bodyOrThrow().metrics
-          .sumOf { it.samples.lastOrNull()?.value ?: 0.0 }
+      var failure: String? = null
+      // Each metric is loaded on its own, so one failure doesn't hide the other.
+      suspend fun latest(metric: String): Double? =
+        try {
+          api.getMetrics(auth, serviceId, metric).bodyOrThrow().metrics.orEmpty()
+            .sumOf { series -> series.samples.orEmpty().mapNotNull { it.value }.lastOrNull() ?: 0.0 }
+        } catch (e: CancellationException) {
+          throw e
+        } catch (e: Exception) {
+          Log.w(TAG, "Could not load $metric: ${e.message}")
+          failure = "$metric: ${e.message}"
+          null
+        }
       val memory =
         optional("instance types") { api.listInstanceTypes(auth).bodyOrThrow().instanceTypes }
           .firstOrNull { it.id == instanceType || it.type == instanceType }
@@ -261,7 +272,9 @@ class KoyebRepository(
         memory?.let { m ->
           m.takeWhile { it.isDigit() || it == '.' }.toDoubleOrNull()?.let { if (m.contains("G", true)) it * 1024 else it }
         }
-      ServiceUsage(latest("CPU_TOTAL_PERCENT"), latest("MEM_RSS") / 1048576.0, limitMb)
+      val cpu = latest("CPU_TOTAL_PERCENT")
+      val memoryBytes = latest("MEM_RSS")
+      ServiceUsage(cpu, memoryBytes?.div(1048576.0), limitMb, failure)
     }
 
   suspend fun redeployService(token: String, serviceId: String, useCache: Boolean = true): Result<Unit> =
