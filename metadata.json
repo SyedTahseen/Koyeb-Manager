@@ -1,0 +1,6 @@
+{
+  "name": "KoyebDeck",
+  "description": "Multi-account Koyeb cloud console to monitor services, deploy apps, run live commands, stream logs, and manage container files.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

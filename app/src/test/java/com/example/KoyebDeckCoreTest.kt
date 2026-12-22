@@ -1,0 +1,81 @@
+package com.example
+
+import com.example.data.remote.RemoteFileManager
+import com.example.data.remote.TarGzPackager
+import com.example.data.security.TokenCipher
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class KoyebDeckCoreTest {
+
+  @Test
+  fun shellQuoteEscapesSingleQuotesSafely() {
+    assertEquals("'hello world'", RemoteFileManager.shellQuote("hello world"))
+    assertEquals("'it'\\''s safe; rm -rf /'", RemoteFileManager.shellQuote("it's safe; rm -rf /"))
+  }
+
+  @Test
+  fun pathNormalizationHandlesDotSegments() {
+    assertEquals("/", RemoteFileManager.normalizePath("/"))
+    assertEquals("/", RemoteFileManager.normalizePath(""))
+    assertEquals("/app/config", RemoteFileManager.normalizePath("/app/foo/../config/./"))
+    assertEquals("/app", RemoteFileManager.parentPath("/app/config.json"))
+    assertEquals("/", RemoteFileManager.parentPath("/app"))
+    assertEquals("/etc/nginx/nginx.conf", RemoteFileManager.joinPath("/etc/nginx", "nginx.conf"))
+  }
+
+  @Test
+  fun parseLsOutputSupportsIsoAndBusyBoxFormats() {
+    val isoSample =
+      """
+      total 12
+      drwxr-xr-x 2 root root 4096 2026-12-01 09:30 .
+      drwxr-xr-x 1 root root 4096 2026-12-01 09:30 ..
+      drwxr-xr-x 3 root root 4096 2026-12-01 09:35 src
+      -rw-r--r-- 1 root root 1284 2026-12-01 10:15 package.json
+      lrwxrwxrwx 1 root root   11 2026-12-01 09:30 latest -> src/app.js
+      """.trimIndent()
+
+    val entries = RemoteFileManager.parseLsOutput(isoSample, "/app")
+    assertEquals(3, entries.size)
+    assertTrue(entries[0].isDirectory)
+    assertEquals("src", entries[0].name)
+    assertEquals("/app/src", entries[0].fullPath)
+    val pkg = entries.first { it.name == "package.json" }
+    assertFalse(pkg.isDirectory)
+    assertEquals(1284L, pkg.sizeBytes)
+    val link = entries.first { it.name == "latest" }
+    assertTrue(link.isSymlink)
+    assertEquals("src/app.js", link.symlinkTarget)
+
+    val bsdSample =
+      """
+      total 8
+      -rwxr-xr-x 1 app app 512 Dec 21 08:00 start.sh
+      """.trimIndent()
+    val bsdEntries = RemoteFileManager.parseLsOutput(bsdSample, "/")
+    assertEquals(1, bsdEntries.size)
+    assertEquals("start.sh", bsdEntries[0].name)
+    assertEquals(512L, bsdEntries[0].sizeBytes)
+  }
+
+  @Test
+  fun tarGzPackagerProducesValidGzipHeader() {
+    val archive =
+      TarGzPackager.packSingleFiles(
+        mapOf("server.js" to "console.log('ok')".toByteArray())
+      )
+    assertTrue(archive.size > 32)
+    // GZIP magic bytes 0x1F 0x8B
+    assertEquals(0x1F.toByte(), archive[0])
+    assertEquals(0x8B.toByte(), archive[1])
+  }
+
+  @Test
+  fun tokenMaskHintRedactsMiddleSecret() {
+    assertEquals("kyb_••••9999", TokenCipher.maskHint("kyb_1234567890_9999"))
+    assertEquals("••••ab", TokenCipher.maskHint("1234ab"))
+  }
+}
